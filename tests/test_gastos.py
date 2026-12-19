@@ -181,3 +181,24 @@ def test_summary_sheets_are_skipped():
     wb.save(out)
     r = importer.read_workbook(out.getvalue())
     assert r["periodos"] == [] and r["puladas"] == ["Base de dados"]
+
+
+def test_reserve_approval_and_caixinha_months(tmp_path):
+    s = Store(tmp_path)
+    s.put_period("m-2026-12", {"items": [
+        {"id": "r1", "c": "res", "d": "Reserva", "v": 300, "ok": True, "okd": "2026-12-19"},
+        {"id": "r2", "c": "res", "d": "Viagem", "v": 100, "ok": "sim"},
+        {"id": "f1", "c": "fix", "d": "Pai", "v": 10, "ok": True},
+    ]})
+    s.put_caixinha({"meta": 2000, "items": [
+        {"id": "c1", "c": "in", "d": "Proj Rosa", "v": 200, "p": "m-2026-11"},
+        {"id": "c2", "c": "var", "d": "", "v": 50},
+        {"id": "c3", "c": "in", "d": "x", "v": 1, "p": "../../etc"},
+    ]})
+    snap = Store(tmp_path).snapshot()
+    items = {i["id"]: i for i in snap["periodos"]["m-2026-12"]["items"]}
+    assert items["r1"]["ok"] is True and items["r1"]["okd"] == "2026-12-19"
+    assert "ok" not in items["r2"] and "ok" not in items["f1"]
+    cx = {i["id"]: i for i in snap["caixinha"]["items"]}
+    assert cx["c1"]["p"] == "m-2026-11"
+    assert cx["c2"]["p"].startswith("m-") and cx["c3"]["p"].startswith("m-")

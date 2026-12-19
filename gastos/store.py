@@ -41,7 +41,14 @@ def clean_items(items, cats: set) -> list:
         if not _ID.match(iid) or iid in seen:
             iid = new_id()
         seen.add(iid)
-        out.append({"id": iid, "c": i["c"], "d": str(i.get("d") or "").strip()[:60], "v": _num(i.get("v"))})
+        row = {"id": iid, "c": i["c"], "d": str(i.get("d") or "").strip()[:60], "v": _num(i.get("v"))}
+        if i["c"] == "res" and i.get("ok") is True:
+            # Reserva planejada que já foi guardada de fato (entra na caixinha)
+            row["ok"] = True
+            row["okd"] = str(i.get("okd") or "")[:10]
+        if "p" in i and _ID.match(str(i.get("p") or "")):
+            row["p"] = str(i["p"])  # em qual mês/aba o movimento da caixinha aconteceu
+        out.append(row)
     return out
 
 
@@ -90,7 +97,12 @@ def migrate(periods: dict) -> dict:
 
 
 def clean_caixinha(c: dict) -> dict:
-    return {"meta": max(0.0, _num(c.get("meta"))), "items": clean_items(c.get("items"), CX_CATS)}
+    items = clean_items(c.get("items"), CX_CATS)
+    today = date.today()
+    for i in items:
+        # Movimentos antigos, de antes de a caixinha ter meses, ficam no mês atual
+        i.setdefault("p", month_id(today.year, today.month))
+    return {"meta": max(0.0, _num(c.get("meta"))), "items": items}
 
 
 def valid_id(pid: str) -> bool:
