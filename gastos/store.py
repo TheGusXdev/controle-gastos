@@ -312,6 +312,14 @@ def clean_renda(c: dict) -> dict:
         fer.append(row)
     if fer:
         out["ferias"] = fer[:12]
+    inv = c.get("invest") if isinstance(c.get("invest"), dict) else None
+    if inv:
+        modo = inv.get("modo") if inv.get("modo") in ("valor", "pct") else "valor"
+        v = max(0.0, _num(inv.get("v")))
+        if modo == "pct":
+            v = min(100.0, v)
+        if v:
+            out["invest"] = {"modo": modo, "v": v}  # investimento padrão de cada mês
     return out
 
 
