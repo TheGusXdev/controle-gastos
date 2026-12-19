@@ -207,6 +207,14 @@ dialog.wide{max-width:min(94vw,640px);width:100%}
 .rowb:focus-visible{outline:3px solid var(--coral)}
 .rowb small{display:block;font-size:13px;color:var(--mute)}
 .btn.adddebt{margin:12px 16px 0}
+.fold{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;min-width:0;min-height:32px;border-radius:6px}
+.fold:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+.fold .chev{display:inline-block;transition:transform .15s}
+.catcard.shut .chev{transform:rotate(-90deg)}
+.fold .cnt{font-size:13px;font-weight:600;opacity:.85}
+.catcard.shut>:not(.lh):not(.meta){display:none}
+.catcard{align-self:start}
+.catcard.shut{padding-bottom:4px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -326,6 +334,7 @@ const isHex=c=>/^#[0-9a-f]{6}$/i.test(c||'');
 const fgFor=hex=>{const n=parseInt(hex.slice(1),16),c=[n>>16,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4}),L=.2126*c[0]+.7152*c[1]+.0722*c[2];return (1.05)/(L+.05)>=(L+.05)/.05?'#ffffff':'#141414'};
 
 let periods={},cx={items:[],meta:0},anos=[],cats={},config={cores:{},padrao:{fix:50,var:30,res:20},regras:[]},loaded=false;
+const folded=new Set((()=>{try{return JSON.parse(localStorage.getItem('gastos-fold')||'[]')}catch{return []}})());
 let view='mes',cur=mid(TY,TM),histY=TY,undo=null,toastT=0,pickOpen=false;
 const openYears=new Set([TY]);
 
@@ -568,7 +577,7 @@ function renderCat(){
  $('hd').innerHTML=`<div class="hero"><div><div class="lbl">Categorias de dívidas em ${esc(label(p))}</div><div class="big">${brl.format(cm.fix+cm.var)}</div>
   <span class="tag">Essencial ${brl.format(cm.fix)} · Variável ${brl.format(cm.var)}</span>
   <div class="sub">Cada compra entra no mês em que foi feita e, se for parcelada, nos meses seguintes. O total vai sozinho para a despesa fixa ou variável.</div>
-  <div class="tools" style="margin-top:12px">${list.length?'<button class="chip" type="button" data-newdebt="">+ Lançar dívida</button>':''}<button class="chip" type="button" id="newcat">+ Nova categoria</button></div></div>
+  <div class="tools" style="margin-top:12px">${list.length?'<button class="chip" type="button" data-newdebt="">+ Lançar dívida</button>':''}<button class="chip" type="button" id="newcat">+ Nova categoria</button>${list.length>1?`<button class="chip" type="button" id="foldall">${list.every(c=>folded.has(c.id))?'Abrir todas':'Minimizar todas'}</button>`:''}</div></div>
   <div class="eq">${list.length?list.map(c=>{const e=cm.by[c.id]||{fix:0,var:0};return `<div><span><i class="sw" style="--c:${esc(c.color)}"></i>${esc(c.name)}</span><b>${brl.format(e.fix+e.var)}</b></div>`}).join(''):'<div><span>Nenhuma categoria ainda</span><b></b></div>'}</div></div>`;
  const val=Object.assign(x=>{if(!x.month)return null;const c=catMonth(ymOf(x)),v=c.fix+c.var;return v>0?{cls:'neu',txt:num.format(v).replace(/,00$/,'')}:null},{year:()=>null});
  let content;
@@ -578,8 +587,9 @@ function renderCat(){
   const e=cm.by[c.id]||{fix:0,var:0,list:[]},fg=fgFor(c.color);
   const rows=e.list.map(l=>`<div class="it inst" data-cid="${esc(c.id)}" data-id="${esc(l.x.id)}"><button class="d rowb" type="button" data-editdebt="${esc(l.x.id)}" data-cid="${esc(c.id)}" title="Editar">${esc(l.x.d||'Compra')}<small>${l.x.n>1?`Parcela ${l.k} de ${l.x.n} · faltam ${l.x.n-l.k} depois desta · `:'À vista · '}${l.x.tipo==='var'?'Variável':'Essencial'}</small></button><span class="v">${num.format(l.v)}</span><button class="x" type="button" aria-label="Excluir ${esc(l.x.d||'compra')}" title="Excluir a compra (todas as parcelas)">×</button></div>`).join('');
   const all=[...c.compras].sort((a,b)=>a.start<b.start?1:-1);
-  return `<section class="list catcard" style="--c:${esc(c.color)};--fg:${fg}" data-cid="${esc(c.id)}">
-  <div class="lh"><h2>${esc(c.name)}</h2><span class="tot">${brl.format(e.fix+e.var)}</span></div>
+  const shut=folded.has(c.id),cnt=e.list.length;
+  return `<section class="list catcard${shut?' shut':''}" style="--c:${esc(c.color)};--fg:${fg}" data-cid="${esc(c.id)}">
+  <div class="lh"><button class="fold" type="button" data-fold="${esc(c.id)}" aria-expanded="${!shut}" title="${shut?'Mostrar':'Minimizar'}"><span class="chev" aria-hidden="true">▾</span><h2>${esc(c.name)}</h2>${shut&&cnt?`<span class="cnt">${cnt} ${cnt>1?'parcelas':'parcela'}</span>`:''}</button><span class="tot">${brl.format(e.fix+e.var)}</span></div>
   <div class="meta">Essencial ${brl.format(e.fix)} · Variável ${brl.format(e.var)} · <button class="linkb" type="button" data-editcat="${esc(c.id)}">Editar nome e cor</button></div>
   <div class="items">${rows||'<div class="empty">Nenhuma parcela neste mês.</div>'}</div>
   <button class="btn adddebt" type="button" data-newdebt="${esc(c.id)}">+ Lançar dívida em ${esc(c.name)}</button>
@@ -705,6 +715,8 @@ document.addEventListener('click',e=>{
  if(b.dataset.newy)return openDlg(null,+b.dataset.newy);
  if(b.dataset.opencat)return setView('cat');
  if(b.dataset.editcat)return openCat(cats[b.dataset.editcat]);
+ if(b.dataset.fold){const id=b.dataset.fold;folded.has(id)?folded.delete(id):folded.add(id);localStorage.setItem('gastos-fold',JSON.stringify([...folded]));render();document.querySelector(`[data-fold="${CSS.escape(id)}"]`)?.focus();return}
+ if(b.id==='foldall'){const ids=sortedCats().map(c=>c.id),all=ids.every(i=>folded.has(i));ids.forEach(i=>all?folded.delete(i):folded.add(i));localStorage.setItem('gastos-fold',JSON.stringify([...folded]));render();return}
  if(b.dataset.newdebt!==undefined)return openDebt(b.dataset.newdebt||sortedCats()[0]?.id,null);
  if(b.dataset.editdebt){const c=cats[b.dataset.cid];return openDebt(c?.id,c?.compras.find(x=>x.id===b.dataset.editdebt))}
  if(b.id==='newcat'||b.id==='newcat2')return openCat(null);
