@@ -400,3 +400,28 @@ def test_backup_restore_and_sync_api(tmp_path, monkeypatch):
     assert c.post("/api/sincronizar").json()["mudou"] is False
     assert c.put("/api/sync", json={"repo": "semBarra", "token": "tok"}).status_code == 400
     assert c.put("/api/sync", json={"repo": "", "token": ""}).json()["conectado"] is False
+
+
+def test_normalize_matches_fixture():
+    """O app do Android (android-app/tests) confere o mesmo arquivo: os dois limpam igual."""
+    here = Path(__file__).parent
+    got = normalize(json.loads((here / "normalize_in.json").read_text(encoding="utf-8")))
+    want = json.loads((here / "normalize_out.json").read_text(encoding="utf-8"))
+    assert json.loads(json.dumps(got)) == want
+
+
+def test_new_device_does_not_overwrite_cloud(tmp_path):
+    cloud = FakeCloud()
+    pc = Store(tmp_path / "pc")
+    pc.put_caixinha({"meta": 0, "items": [{"id": "i1", "c": "in", "d": "Aporte", "v": 500, "p": "m-2027-01"}],
+                     "caixas": [{"id": "xpc", "name": "Reserva", "meses": 6}]})
+    pc.sync_with(cloud)
+    _time.sleep(0.005)
+    phone = Store(tmp_path / "phone")
+    phone.put_caixinha({"meta": 0, "items": [], "caixas": [{"id": "xnovo", "name": "Reserva de emergência", "meses": 6}]})
+    phone.put_period("p-cel", {"name": "Só no celular", "year": 2027, "items": []})
+    assert phone.sync_with(cloud, joining=True) is True
+    snap = phone.snapshot()
+    assert snap["caixinha"]["caixas"][0]["id"] == "xpc" and snap["caixinha"]["items"][0]["v"] == 500
+    assert "p-cel" in snap["periodos"] and "p-cel" in cloud.data["periodos"]
+    assert pc.sync_with(cloud) is True and pc.snapshot()["caixinha"]["caixas"][0]["id"] == "xpc"

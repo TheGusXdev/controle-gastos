@@ -421,14 +421,22 @@ class Store:
             self._write()
         return {"adicionados": added, "substituidos": replaced, "caixinha": caixinha is not None}
 
-    def sync_with(self, remote_file) -> bool:
-        """Sincroniza com a nuvem; devolve True se os dados deste aparelho mudaram."""
+    def sync_with(self, remote_file, joining: bool = False) -> bool:
+        """Sincroniza com a nuvem; devolve True se os dados deste aparelho mudaram.
+
+        joining: aparelho entrando agora na sincronização. O que já está na nuvem
+        ganha do que este aparelho tem (ex.: a caixa padrão criada ao abrir o app
+        pela primeira vez não pode apagar a caixinha que veio do outro aparelho).
+        """
         changed = False
         for _ in range(4):
             raw, sha = remote_file.get()
             remote = normalize(raw) if raw is not None else None
             with self.lock:
-                merged = sync.merge(self.data, remote)
+                local = self.data
+                if joining and remote is not None:
+                    local = dict(self.data, _sync={"t": {}, "del": {}})
+                merged = sync.merge(local, remote)
                 if merged != self.data:
                     self.data = merged
                     self._write()

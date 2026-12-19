@@ -167,8 +167,8 @@ def _sync_state():
             "ultima": _sync["ultima"], "erro": _sync["erro"]}
 
 
-def _run_sync(repo: str, token: str) -> bool:
-    changed = store.sync_with(sync.GitHubFile(repo, token))
+def _run_sync(repo: str, token: str, joining: bool = False) -> bool:
+    changed = store.sync_with(sync.GitHubFile(repo, token), joining)
     _sync.update(ultima=int(time.time() * 1000), erro="")
     return changed
 
@@ -190,7 +190,7 @@ def sync_conectar(body: dict):
     try:
         with _sync_lock:
             sync.GitHubFile(repo, token).check()
-            _run_sync(repo, token)
+            _run_sync(repo, token, joining=True)
     except sync.SyncError as e:
         raise HTTPException(400, str(e))
     config.save({"SYNC_REPO": repo, "SYNC_TOKEN": token})

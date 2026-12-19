@@ -115,7 +115,7 @@ test('campos novos do app do PC não somem no celular', async () => {
     periodos: { 'm-2027-01': { name: 'Janeiro', year: 2027, month: 1, skip: ['r1'], items: [{ id: 'a', c: 'fix', d: 'Luz', v: 90, dia: 10, pago: true, rid: 'r1' }] } },
     caixinha: { meta: 10, caixas: [{ id: 'k1', name: 'Viagem', alvo: 3000 }], items: [{ id: 'i', c: 'in', d: 'x', v: 1, p: 'm-2027-01', cx: 'k1' }] },
     categorias: { c1: { name: 'Cartão', venc: 5, teto: 800, pagos: ['2027-01'], compras: [{ id: 'q', d: 'TV', v: 300, n: 3, start: '2027-01', juros: 2.5 }] } },
-    config: { recorrentes: [{ id: 'r1', d: 'Luz', v: 90, k: 'fix', dia: 10 }] },
+    config: { recorrentes: [{ id: 'r1', d: 'Luz', v: 90, k: 'fix', dia: 10, de: '2027-01' }], futuro: { x: 1 } },
   };
   const d = normalize(raw);
   assert.deepEqual(d.periodos['m-2027-01'].skip, ['r1']);
@@ -126,5 +126,27 @@ test('campos novos do app do PC não somem no celular', async () => {
   assert.equal(d.categorias.c1.teto, 800);
   assert.equal(d.categorias.c1.compras[0].juros, 2.5);
   assert.equal(d.config.recorrentes[0].d, 'Luz');
+  assert.deepEqual(d.config.futuro, { x: 1 });
   assert.ok(same(normalize(d), d));
+});
+
+test('limpa exatamente como o app do PC', () => {
+  const read = n => JSON.parse(readFileSync(new URL('../../tests/' + n, import.meta.url), 'utf8'));
+  assert.ok(same(normalize(read('normalize_in.json')), read('normalize_out.json')));
+});
+
+test('aparelho novo não apaga o que já está na nuvem', async () => {
+  const cloud = new FakeCloud();
+  const pc = new Store(memFiles()); await pc.load();
+  await pc.putCaixinha({ meta: 0, items: [{ id: 'i1', c: 'in', d: 'Aporte', v: 500, p: 'm-2027-01' }], caixas: [{ id: 'xpc', name: 'Reserva', meses: 6 }] });
+  await pc.syncWith(cloud);
+  await new Promise(r => setTimeout(r, 5));
+  const phone = new Store(memFiles()); await phone.load();
+  await phone.putCaixinha({ meta: 0, items: [], caixas: [{ id: 'xnovo', name: 'Reserva de emergência', meses: 6 }] });
+  await phone.putPeriod('p-cel', { name: 'Só no celular', year: 2027, items: [] });
+  assert.equal(await phone.syncWith(cloud, true), true);
+  const snap = phone.snapshot();
+  assert.equal(snap.caixinha.caixas[0].id, 'xpc');
+  assert.equal(snap.caixinha.items[0].v, 500);
+  assert.ok('p-cel' in snap.periodos && 'p-cel' in cloud.data.periodos);
 });

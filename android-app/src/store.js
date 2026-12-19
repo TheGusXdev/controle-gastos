@@ -33,7 +33,7 @@ function extra(src, known) {
 
 export function num(v) {
   if (typeof v === 'boolean') v = v ? 1 : 0;
-  const n = typeof v === 'number' ? v : parseFloat(v);
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v.trim()) : NaN;
   if (!Number.isFinite(n)) return 0;
   return Math.round(n * 100) / 100;
 }
@@ -49,6 +49,17 @@ function year(v) {
   return y >= 2000 && y <= 2100 ? y : null;
 }
 
+function int(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? Math.trunc(v) : NaN;
+  return /^\s*[-+]?\d+\s*$/.test(str(v)) ? parseInt(v, 10) : NaN;
+}
+const day = v => { const d = int(v); return d >= 1 && d <= 31 ? d : null; };
+function ids(v, limit = 300) {
+  const out = [];
+  for (let x of Array.isArray(v) ? v : []) { x = str(x); if (ID.test(x) && !out.includes(x)) out.push(x); }
+  return out.slice(0, limit);
+}
+
 export function cleanItems(items, cats) {
   const out = [], seen = new Set();
   for (const i of Array.isArray(items) ? items : []) {
@@ -56,9 +67,14 @@ export function cleanItems(items, cats) {
     let iid = str(i.id);
     if (!ID.test(iid) || seen.has(iid)) iid = newId();
     seen.add(iid);
-    const row = { ...extra(i, ['id', 'c', 'd', 'v', 'ok', 'okd', 'p']), id: iid, c: i.c, d: str(i.d).trim().slice(0, 60), v: num(i.v) };
+    const row = { ...extra(i, ['id', 'c', 'd', 'v', 'ok', 'okd', 'p', 'cx', 'rid', 'dia', 'pago']), id: iid, c: i.c, d: str(i.d).trim().slice(0, 60), v: num(i.v) };
     if (i.c === 'res' && i.ok === true) { row.ok = true; row.okd = str(i.okd).slice(0, 10); }
     if ('p' in i && ID.test(str(i.p))) row.p = str(i.p);
+    if (ID.test(str(i.cx))) row.cx = str(i.cx); // caixa escolhida para este movimento
+    if (ID.test(str(i.rid))) row.rid = str(i.rid); // veio de uma conta recorrente
+    const dia = day(i.dia);
+    if (dia && (i.c === 'fix' || i.c === 'var')) row.dia = dia;
+    if (i.pago === true) row.pago = true;
     out.push(row);
   }
   return out;
@@ -68,12 +84,13 @@ export function cleanPeriod(p, pid = '') {
   const ym = parseMonthId(pid);
   const name = str(p.name || 'Sem nome').trim().slice(0, 40) || 'Sem nome';
   return {
-    ...extra(p, ['name', 'year', 'month', 'ord', 'items']),
+    ...extra(p, ['name', 'year', 'month', 'ord', 'items', 'skip']),
     name: ym ? MONTHS[ym[1] - 1] : name,
     year: ym ? ym[0] : year(p.year),
     month: ym ? ym[1] : null,
     ord: num(p.ord),
     items: cleanItems(p.items, PERIOD_CATS),
+    ...(ids(p.skip).length ? { skip: ids(p.skip) } : {}),
   };
 }
 
@@ -83,7 +100,44 @@ export function cleanCaixinha(c) {
   const items = cleanItems(c.items, CX_CATS);
   const t = new Date();
   for (const i of items) if (!('p' in i)) i.p = monthId(t.getFullYear(), t.getMonth() + 1);
-  return { ...extra(c, ['meta', 'items']), meta: Math.max(0, num(c.meta)), items };
+  return { ...extra(c, ['meta', 'items', 'caixas']), meta: Math.max(0, num(c.meta)), items, caixas: cleanCaixas(c.caixas) };
+}
+
+export function cleanCaixas(v) {
+  const out = [], seen = new Set();
+  for (const b of Array.isArray(v) ? v : []) {
+    if (!isObj(b)) continue;
+    let bid = str(b.id);
+    if (!ID.test(bid) || seen.has(bid)) bid = newId('x');
+    seen.add(bid);
+    const row = { ...extra(b, ['id', 'name', 'onde', 'ord', 'alvo', 'meses', 'prazo', 'cor']), id: bid, name: str(b.name || 'Caixa').trim().slice(0, 40) || 'Caixa', onde: str(b.onde).trim().slice(0, 60), ord: num(b.ord) };
+    const alvo = Math.max(0, num(b.alvo));
+    let meses = int(b.meses || 0);
+    meses = Number.isFinite(meses) ? Math.max(0, Math.min(60, meses)) : 0;
+    if (meses) row.meses = meses;
+    else if (alvo) row.alvo = alvo;
+    if (ym(b.prazo)) row.prazo = b.prazo;
+    if (HEX.test(str(b.cor))) row.cor = b.cor;
+    out.push(row);
+  }
+  return out.slice(0, 50);
+}
+
+export function cleanRecorrentes(v) {
+  const out = [], seen = new Set();
+  for (const r of Array.isArray(v) ? v : []) {
+    if (!isObj(r) || !ym(r.de)) continue;
+    let rid = str(r.id);
+    if (!ID.test(rid) || seen.has(rid)) rid = newId('r');
+    seen.add(rid);
+    const row = { ...extra(r, ['id', 'd', 'v', 'k', 'de', 'dia', 'ate']), id: rid, d: str(r.d).trim().slice(0, 60) || 'Conta', v: Math.max(0, num(r.v)), k: ['rec', 'fix', 'var'].includes(r.k) ? r.k : 'fix', de: r.de };
+    const dia = day(r.dia);
+    if (dia) row.dia = dia;
+    const ate = ym(r.ate);
+    if (ate && ate >= row.de) row.ate = ate;
+    out.push(row);
+  }
+  return out.slice(0, 200);
 }
 
 const ym = v => (YM.test(str(v)) ? str(v) : null);
@@ -97,13 +151,22 @@ export function cleanCategory(c) {
     seen.add(iid);
     let n = parseInt(i.n || 1, 10);
     n = Number.isFinite(n) ? Math.max(1, Math.min(120, n)) : 1;
-    const row = { ...extra(i, ['id', 'd', 'v', 'n', 'start', 'tipo', 'pv']), id: iid, d: str(i.d).trim().slice(0, 60), v: Math.max(0, num(i.v)), n, start: i.start, tipo: i.tipo === 'var' ? 'var' : 'fix' };
+    const row = { ...extra(i, ['id', 'd', 'v', 'n', 'start', 'tipo', 'pv', 'juros']), id: iid, d: str(i.d).trim().slice(0, 60), v: Math.max(0, num(i.v)), n, start: i.start, tipo: i.tipo === 'var' ? 'var' : 'fix' };
+    const juros = Math.max(0, Math.min(30, num(i.juros)));
+    if (juros) row.juros = juros; // % ao mês, para o plano de quitação
     const pv = Math.max(0, num(i.pv));
     if (pv > 0) { row.pv = pv; row.v = Math.round(pv * n * 100) / 100; }
     compras.push(row);
   }
   const color = str(c.color);
-  return { ...extra(c, ['name', 'color', 'ord', 'compras']), name: str(c.name || 'Categoria').trim().slice(0, 40) || 'Categoria', color: HEX.test(color) ? color : '#7a5af8', ord: num(c.ord), compras };
+  const out = { ...extra(c, ['name', 'color', 'ord', 'compras', 'venc', 'teto', 'pagos']), name: str(c.name || 'Categoria').trim().slice(0, 40) || 'Categoria', color: HEX.test(color) ? color : '#7a5af8', ord: num(c.ord), compras };
+  const venc = day(c.venc);
+  if (venc) out.venc = venc;
+  const teto = Math.max(0, num(c.teto));
+  if (teto) out.teto = teto;
+  const pagos = [...new Set((Array.isArray(c.pagos) ? c.pagos : []).filter(x => ym(x)))].sort();
+  if (pagos.length) out.pagos = pagos.slice(-60);
+  return out;
 }
 
 const pct = v => Math.max(0, Math.min(100, num(v)));
@@ -134,7 +197,7 @@ export function cleanConfig(c) {
   for (const [k, d] of [['fix', 50], ['var', 30], ['res', 20]]) padrao[k] = pct(k in pad ? pad[k] : d);
   const outCores = {};
   for (const k of COLOR_KEYS) if (HEX.test(str(cores[k]))) outCores[k] = cores[k];
-  return { ...extra(c, ['cores', 'padrao', 'regras']), cores: outCores, padrao, regras };
+  return { ...extra(c, ['cores', 'padrao', 'regras', 'recorrentes']), cores: outCores, padrao, regras, recorrentes: cleanRecorrentes(c.recorrentes) };
 }
 
 /** Limpa um data.json inteiro (deste aparelho, da nuvem ou de um backup). */
@@ -291,13 +354,15 @@ export class Store {
   }
 
   /** Sincroniza com a nuvem; devolve true se os dados deste aparelho mudaram. */
-  syncWith(remoteFile) {
+  /** joining: aparelho entrando agora na sincronização; o que já está na nuvem ganha. */
+  syncWith(remoteFile, joining = false) {
     return this.run(async () => {
       let changed = false;
       for (let n = 0; n < 4; n++) {
         const [raw, sha] = await remoteFile.get();
         const remote = raw === null ? null : normalize(raw);
-        const merged = merge(this.data, remote);
+        const local = joining && remote !== null ? { ...this.data, _sync: { t: {}, del: {} } } : this.data;
+        const merged = merge(local, remote);
         if (!same(merged, this.data)) {
           this.data = merged;
           await this.write();

@@ -84,7 +84,7 @@ async function route(method, path, init) {
     try {
       const f = new GitHubFile(repo, token);
       await f.check();
-      await store.syncWith(f);
+      await store.syncWith(f, true);
       Object.assign(syncState, { ultima: Date.now(), erro: '' });
     } catch (e) {
       throw new HttpError(400, e.message);
