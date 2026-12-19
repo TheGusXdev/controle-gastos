@@ -11,6 +11,8 @@ from pathlib import Path
 FIELDS = {
     "UPDATE_REPO": "",
     "AUTO_UPDATE_CHECK": "1",
+    "SYNC_REPO": "",
+    "SYNC_TOKEN": "",
 }
 
 

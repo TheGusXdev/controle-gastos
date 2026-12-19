@@ -278,3 +278,125 @@ def test_planning_fields(tmp_path):
     # Importar uma planilha não apaga as caixas
     s.merge_import({}, {"meta": 0, "items": []})
     assert len(Store(tmp_path).snapshot()["caixinha"]["caixas"]) == 3
+
+# ---------- sincronização ----------
+import json  # noqa: E402
+import time as _time  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from gastos import sync  # noqa: E402
+from gastos.store import normalize  # noqa: E402
+
+CASES = json.loads((Path(__file__).parent / "sync_cases.json").read_text(encoding="utf-8"))
+
+
+def _stamp(obj, now):
+    """Troca "AGORA" e "AGORA+n" nos casos pela hora atual (as exclusões vencem em 180 dias)."""
+    if isinstance(obj, dict):
+        return {k: _stamp(v, now) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_stamp(v, now) for v in obj]
+    if isinstance(obj, str) and obj.startswith("AGORA"):
+        return now + int(obj[6:] or 0)
+    return obj
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
+def test_merge_cases(case):
+    now = sync.now_ms()
+    local = normalize(_stamp(case["local"], now))
+    remote = normalize(_stamp(case["remote"], now)) if case["remote"] else None
+    out = sync.merge(local, remote)
+    assert sorted(out["periodos"]) == case["expected_ids"]
+    for pid, d in case.get("expected_desc", {}).items():
+        assert out["periodos"][pid]["items"][0]["d"] == d
+    if "expected_del" in case:
+        assert sorted(out["_sync"]["del"]) == case["expected_del"]
+    if "expected_meta" in case:
+        assert out["caixinha"]["meta"] == case["expected_meta"]
+        assert out["anos"] == case["expected_anos"]
+    # Juntar de novo com o resultado não muda nada (os dois aparelhos chegam ao mesmo ponto)
+    assert sync.merge(out, out) == out
+    assert sync.merge(local, out) == out
+
+
+class FakeCloud:
+    def __init__(self):
+        self.data, self.sha, self.puts = None, None, 0
+
+    def get(self):
+        return (json.loads(json.dumps(self.data)) if self.data else None), self.sha
+
+    def put(self, data, sha):
+        if sha != self.sha:
+            return False
+        self.puts += 1
+        self.data, self.sha = json.loads(json.dumps(data)), f"sha{self.puts}"
+        return True
+
+
+def test_two_devices_sync(tmp_path):
+    cloud = FakeCloud()
+    pc, phone = Store(tmp_path / "pc"), Store(tmp_path / "phone")
+    pc.put_period("m-2027-01", {"items": [{"id": "a", "c": "rec", "d": "Pagamento", "v": 1950}]})
+    pc.put_period("p-ferias", {"name": "Férias", "year": 2027, "items": []})
+    assert pc.sync_with(cloud) is False and cloud.puts == 1
+    assert phone.sync_with(cloud) is True
+    assert phone.snapshot()["periodos"]["m-2027-01"]["items"][0]["v"] == 1950
+    assert cloud.puts == 1  # o celular não tinha nada novo para mandar
+    _time.sleep(0.005)
+    phone.put_period("m-2027-01", {"items": [{"id": "a", "c": "rec", "d": "Pagamento", "v": 2100}]})
+    phone.delete_period("p-ferias")
+    phone.put_caixinha({"meta": 5000, "items": []})
+    phone.sync_with(cloud)
+    assert pc.sync_with(cloud) is True
+    snap = pc.snapshot()
+    assert snap["periodos"]["m-2027-01"]["items"][0]["v"] == 2100
+    assert "p-ferias" not in snap["periodos"] and snap["caixinha"]["meta"] == 5000
+    assert Store(tmp_path / "pc").snapshot() == snap  # ficou gravado no PC
+    puts = cloud.puts
+    assert pc.sync_with(cloud) is False and phone.sync_with(cloud) is False and cloud.puts == puts
+
+
+def test_sync_retries_when_other_device_wrote(tmp_path):
+    cloud = FakeCloud()
+    pc = Store(tmp_path)
+    pc.put_period("m-2027-03", {"items": []})
+    real_get = cloud.get
+    calls = {"n": 0}
+
+    def racing_get():
+        calls["n"] += 1
+        got = real_get()
+        if calls["n"] == 1:
+            cloud.sha = "outro"  # alguém gravou entre a leitura e a gravação
+        return got
+
+    cloud.get = racing_get
+    pc.sync_with(cloud)
+    assert calls["n"] == 2 and "m-2027-03" in cloud.data["periodos"]
+
+
+def test_backup_restore_and_sync_api(tmp_path, monkeypatch):
+    from gastos import web
+
+    c = TestClient(web.app)
+    c.put("/api/periodos/p-velha", json={"name": "Velha", "year": 2027, "items": []})
+    backup = {"periodos": {"m-2027-05": {"name": "Maio", "year": 2027, "month": 5, "items": [{"id": "z", "c": "fix", "d": "Aluguel", "v": 900}]}}, "caixinha": {"meta": 10}}
+    r = c.post("/api/importar", files={"arquivo": ("data.json", json.dumps(backup).encode())})
+    assert r.status_code == 200 and r.json() == {"backup": True}
+    d = c.get("/api/dados").json()
+    assert list(d["periodos"]) == ["m-2027-05"] and d["caixinha"]["meta"] == 10
+    assert "p:p-velha" in d["_sync"]["del"]
+    assert c.post("/api/importar", files={"arquivo": ("x.json", b"{lixo")}).status_code == 400
+
+    assert c.post("/api/sincronizar").json()["conectado"] is False
+    cloud = FakeCloud()
+    monkeypatch.setattr(web.sync, "GitHubFile", lambda repo, token: type("F", (), {
+        "check": lambda self: None, "get": lambda self: cloud.get(), "put": lambda self, d, s: cloud.put(d, s)})())
+    r = c.put("/api/sync", json={"repo": "eu/dados", "token": "tok"})
+    assert r.status_code == 200 and r.json()["conectado"] and r.json()["ultima"]
+    assert "m-2027-05" in cloud.data["periodos"]
+    assert c.post("/api/sincronizar").json()["mudou"] is False
+    assert c.put("/api/sync", json={"repo": "semBarra", "token": "tok"}).status_code == 400
+    assert c.put("/api/sync", json={"repo": "", "token": ""}).json()["conectado"] is False

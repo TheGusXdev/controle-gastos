@@ -1,5 +1,8 @@
 """Servidor local do app: entrega a tela e guarda os dados."""
+import json
 import logging
+import threading
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -7,7 +10,7 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import config, importer, updater
+from . import config, importer, sync, updater
 from .store import Store
 
 log = logging.getLogger("gastos")
@@ -99,6 +102,16 @@ async def importar(arquivo: UploadFile = File(...)):
     data = await arquivo.read(MAX_UPLOAD + 1)
     if len(data) > MAX_UPLOAD:
         raise HTTPException(400, "arquivo grande demais")
+    if data.lstrip()[:1] == b"{":
+        # Backup (data.json): substitui tudo pelo que está no arquivo
+        try:
+            raw = json.loads(data.decode("utf-8"))
+        except ValueError:
+            raise HTTPException(400, "esse backup está corrompido")
+        if not isinstance(raw, dict) or "periodos" not in raw:
+            raise HTTPException(400, "esse arquivo não é um backup do Controle de gastos")
+        store.replace_all(raw)
+        return {"backup": True}
     try:
         lido = importer.read_workbook(data)
     except ValueError as e:
@@ -141,3 +154,63 @@ def atualizar():
         log.warning("Atualização falhou: %s", e)
         return JSONResponse({"ok": False, "erro": str(e)}, status_code=400)
     return {"ok": True}
+
+
+# ---------- sincronização com o celular (repositório privado no GitHub) ----------
+_sync = {"ultima": None, "erro": ""}
+_sync_lock = threading.Lock()
+
+
+def _sync_state():
+    repo = config.get("SYNC_REPO")
+    return {"conectado": bool(repo and config.get("SYNC_TOKEN")), "repo": repo,
+            "ultima": _sync["ultima"], "erro": _sync["erro"]}
+
+
+def _run_sync(repo: str, token: str) -> bool:
+    changed = store.sync_with(sync.GitHubFile(repo, token))
+    _sync.update(ultima=int(time.time() * 1000), erro="")
+    return changed
+
+
+@app.get("/api/sync")
+def sync_estado():
+    return _sync_state()
+
+
+@app.put("/api/sync")
+def sync_conectar(body: dict):
+    repo, token = str(body.get("repo") or "").strip(), str(body.get("token") or "").strip()
+    if not repo or not token:
+        config.save({"SYNC_REPO": "", "SYNC_TOKEN": ""})
+        _sync.update(ultima=None, erro="")
+        return _sync_state()
+    if repo.count("/") != 1:
+        raise HTTPException(400, "escreva o repositório como usuario/nome")
+    try:
+        with _sync_lock:
+            sync.GitHubFile(repo, token).check()
+            _run_sync(repo, token)
+    except sync.SyncError as e:
+        raise HTTPException(400, str(e))
+    config.save({"SYNC_REPO": repo, "SYNC_TOKEN": token})
+    return _sync_state()
+
+
+@app.post("/api/sincronizar")
+def sincronizar():
+    st = _sync_state()
+    if not st["conectado"]:
+        return dict(st, mudou=False)
+    if not _sync_lock.acquire(blocking=False):
+        return dict(st, mudou=False)
+    try:
+        mudou = _run_sync(st["repo"], config.get("SYNC_TOKEN"))
+    except sync.SyncError as e:
+        _sync["erro"], mudou = str(e), False
+    except Exception as e:  # noqa: BLE001
+        log.exception("Sincronização falhou")
+        _sync["erro"], mudou = f"erro inesperado ({e})", False
+    finally:
+        _sync_lock.release()
+    return dict(_sync_state(), mudou=mudou)

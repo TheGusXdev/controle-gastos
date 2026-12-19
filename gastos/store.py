@@ -11,6 +11,7 @@ import threading
 from datetime import date
 from pathlib import Path
 
+from . import sync
 from .periods import assign_years, month_id, parse_month_id
 
 PERIOD_CATS = {"rec", "fix", "var", "res"}
@@ -269,6 +270,22 @@ def valid_id(pid: str) -> bool:
     return bool(_ID.match(pid or ""))
 
 
+def normalize(raw) -> dict:
+    """Limpa um data.json inteiro (deste aparelho, da nuvem ou de um backup)."""
+    raw = raw if isinstance(raw, dict) else {}
+    periods = raw.get("periodos") if isinstance(raw.get("periodos"), dict) else {}
+    periods = migrate({k: v for k, v in periods.items() if valid_id(k) and isinstance(v, dict)})
+    return {
+        "periodos": {k: clean_period(v, k) for k, v in periods.items()},
+        "caixinha": clean_caixinha(raw.get("caixinha") if isinstance(raw.get("caixinha"), dict) else {}),
+        "anos": clean_years(raw.get("anos")),
+        "categorias": {k: clean_category(v) for k, v in (raw.get("categorias") or {}).items()
+                       if valid_id(k) and isinstance(v, dict)} if isinstance(raw.get("categorias"), dict) else {},
+        "config": clean_config(raw.get("config") if isinstance(raw.get("config"), dict) else {}),
+        "_sync": sync.clean_meta(raw.get("_sync")),
+    }
+
+
 class Store:
     def __init__(self, folder: Path):
         self.folder = Path(folder)
@@ -285,16 +302,18 @@ class Store:
             # Arquivo corrompido: guarda uma cópia e começa do zero, sem apagar nada
             self.path.replace(self.path.with_suffix(".corrompido.json"))
             raw = {}
-        periods = raw.get("periodos") if isinstance(raw.get("periodos"), dict) else {}
-        periods = migrate({k: v for k, v in periods.items() if valid_id(k) and isinstance(v, dict)})
-        return {
-            "periodos": {k: clean_period(v, k) for k, v in periods.items()},
-            "caixinha": clean_caixinha(raw.get("caixinha") if isinstance(raw.get("caixinha"), dict) else {}),
-            "anos": clean_years(raw.get("anos")),
-            "categorias": {k: clean_category(v) for k, v in (raw.get("categorias") or {}).items()
-                           if valid_id(k) and isinstance(v, dict)} if isinstance(raw.get("categorias"), dict) else {},
-            "config": clean_config(raw.get("config") if isinstance(raw.get("config"), dict) else {}),
-        }
+        return normalize(raw)
+
+    def _touch(self, key: str) -> None:
+        """Marca a hora da mudança, para a sincronização saber qual versão é a mais nova."""
+        meta = self.data["_sync"]
+        meta["t"][key] = max(sync.now_ms(), meta["t"].get(key, 0) + 1)
+        meta["del"].pop(key, None)
+
+    def _tomb(self, key: str) -> None:
+        meta = self.data["_sync"]
+        meta["t"].pop(key, None)
+        meta["del"][key] = sync.now_ms()
 
     def _write(self) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
@@ -320,18 +339,21 @@ class Store:
             raise ValueError("ano inválido")
         with self.lock:
             self.data["periodos"][pid] = p
+            self._touch("p:" + pid)
             self._write()
         return p
 
     def delete_period(self, pid: str) -> None:
         with self.lock:
             if self.data["periodos"].pop(pid, None) is not None:
+                self._tomb("p:" + pid)
                 self._write()
 
     def put_caixinha(self, body: dict) -> dict:
         c = clean_caixinha(body)
         with self.lock:
             self.data["caixinha"] = c
+            self._touch("caixinha")
             self._write()
         return c
 
@@ -341,24 +363,28 @@ class Store:
         c = clean_category(body)
         with self.lock:
             self.data["categorias"][cid] = c
+            self._touch("c:" + cid)
             self._write()
         return c
 
     def delete_category(self, cid: str) -> None:
         with self.lock:
             if self.data["categorias"].pop(cid, None) is not None:
+                self._tomb("c:" + cid)
                 self._write()
 
     def put_config(self, body: dict) -> dict:
         c = clean_config(body)
         with self.lock:
             self.data["config"] = c
+            self._touch("config")
             self._write()
         return c
 
     def put_years(self, years) -> list:
         with self.lock:
             self.data["anos"] = clean_years(years)
+            self._touch("anos")
             self._write()
             return self.data["anos"]
 
@@ -384,11 +410,51 @@ class Store:
                     p = dict(p, ord=top)
                     added += 1
                 cur[pid] = clean_period(p, pid)
+                self._touch("p:" + pid)
                 if cur[pid]["month"] is None:
                     extras[(cur[pid]["year"], cur[pid]["name"].lower())] = pid
             if caixinha is not None:
                 # A planilha não tem caixas: as que você já criou continuam
                 keep = self.data["caixinha"].get("caixas") or []
                 self.data["caixinha"] = clean_caixinha(dict(caixinha, caixas=caixinha.get("caixas") or keep))
+                self._touch("caixinha")
             self._write()
         return {"adicionados": added, "substituidos": replaced, "caixinha": caixinha is not None}
+
+    def sync_with(self, remote_file) -> bool:
+        """Sincroniza com a nuvem; devolve True se os dados deste aparelho mudaram."""
+        changed = False
+        for _ in range(4):
+            raw, sha = remote_file.get()
+            remote = normalize(raw) if raw is not None else None
+            with self.lock:
+                merged = sync.merge(self.data, remote)
+                if merged != self.data:
+                    self.data = merged
+                    self._write()
+                    changed = True
+                snapshot = json.loads(json.dumps(merged))
+            if remote is not None and snapshot == remote:
+                return changed
+            if remote_file.put(snapshot, sha):
+                return changed
+        raise sync.SyncError("os dois aparelhos gravaram ao mesmo tempo; tente de novo")
+
+    def replace_all(self, raw: dict) -> None:
+        """Restaura um backup inteiro (marcado como mudança agora, para ir para a nuvem)."""
+        data = normalize(raw)
+        stamp = sync.now_ms()
+        meta = {"t": {}, "del": {}}
+        for coll, prefix in sync.COLLECTIONS:
+            for k in data[coll]:
+                meta["t"][prefix + k] = stamp
+        for key in sync.SINGLES:
+            meta["t"][key] = stamp
+        with self.lock:
+            for coll, prefix in sync.COLLECTIONS:
+                for k in self.data[coll]:
+                    if k not in data[coll]:
+                        meta["del"][prefix + k] = stamp
+            data["_sync"] = meta
+            self.data = data
+            self._write()
