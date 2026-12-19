@@ -129,8 +129,14 @@ def clean_category(c: dict) -> dict:
             n = max(1, min(120, int(i.get("n") or 1)))
         except (TypeError, ValueError):
             n = 1
-        compras.append({"id": iid, "d": str(i.get("d") or "").strip()[:60], "v": max(0.0, _num(i.get("v"))),
-                        "n": n, "start": i["start"], "tipo": "var" if i.get("tipo") == "var" else "fix"})
+        row = {"id": iid, "d": str(i.get("d") or "").strip()[:60], "v": max(0.0, _num(i.get("v"))),
+               "n": n, "start": i["start"], "tipo": "var" if i.get("tipo") == "var" else "fix"}
+        pv = max(0.0, _num(i.get("pv")))
+        if pv > 0:
+            # Valor fixo da parcela (dívida lançada pelo valor da parcela, não pelo total)
+            row["pv"] = pv
+            row["v"] = round(pv * n, 2)
+        compras.append(row)
     color = str(c.get("color") or "")
     return {"name": str(c.get("name") or "Categoria").strip()[:40] or "Categoria",
             "color": color if _HEX.match(color) else "#7a5af8",

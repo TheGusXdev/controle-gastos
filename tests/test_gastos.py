@@ -215,6 +215,7 @@ def test_categories_and_config(tmp_path):
         {"id": "a", "d": "Celular", "v": 1200, "n": 4, "start": "2027-01", "tipo": "fix"},
         {"id": "b", "d": "Jantar", "v": 80, "n": 0, "start": "2027-02", "tipo": "var"},
         {"id": "c", "d": "sem mês", "v": 10, "start": "jan"},
+        {"id": "d", "d": "Geladeira", "pv": 250.5, "n": 10, "start": "2026-03", "tipo": "fix"},
     ]})
     s.put_config({"cores": {"fix": "#123456", "rec": "vermelho"}, "regras": [
         {"id": "r1", "tipo": "desde", "de": "2027-03", "fix": 60, "var": 20, "res": 20},
@@ -224,7 +225,8 @@ def test_categories_and_config(tmp_path):
     ]})
     snap = Store(tmp_path).snapshot()
     cat = snap["categorias"]["c-cartao"]
-    assert cat["color"] == "#ff00aa" and [c["id"] for c in cat["compras"]] == ["a", "b"]
+    assert cat["color"] == "#ff00aa" and [c["id"] for c in cat["compras"]] == ["a", "b", "d"]
+    assert cat["compras"][2]["pv"] == 250.5 and cat["compras"][2]["v"] == 2505
     assert cat["compras"][1]["n"] == 1 and cat["compras"][1]["tipo"] == "var"
     cfg = snap["config"]
     assert cfg["cores"] == {"fix": "#123456"}

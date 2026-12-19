@@ -167,12 +167,6 @@ dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-
 .it.inst{grid-template-columns:minmax(0,1fr) 7.2em 40px;padding:4px 0 4px 4px}
 .it.inst .d small{display:block;font-size:13px;color:var(--mute)}
 .it.inst .v{text-align:right;font-variant-numeric:tabular-nums}
-form.catf{display:grid;grid-template-columns:minmax(0,1fr) 8em;gap:6px;margin:12px 16px 0}
-form.catf input,form.catf select{font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px;width:100%}
-form.catf .v{text-align:right}
-form.catf label.n{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
-form.catf label.n input{width:5em}
-form.catf .btn{grid-column:1/-1;font-size:15px}
 .linkb{border:0;background:none;color:var(--ok);font:600 14px Inter,sans-serif;cursor:pointer;padding:4px 0;text-decoration:underline}
 details.allc{margin:12px 16px 0;font-size:15px}
 details.allc summary{cursor:pointer;color:var(--ok);font-weight:600;min-height:36px;display:flex;align-items:center}
@@ -198,6 +192,21 @@ details.allc li small{display:block;font-size:13px;color:var(--mute)}
 .rules .mute,.mute{color:var(--mute)}
 .formmsg{flex-basis:100%;color:var(--coral);font-size:14px;margin:0}
 .newv{background:var(--bg)}
+dialog.wide{max-width:min(94vw,640px);width:100%}
+.two,.three,.four{display:grid;gap:0 12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.seg label{margin:0;flex:1 1 180px}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-weight:600;text-align:center}
+.seg input:checked+span{background:var(--g);color:#fff;border-color:var(--g)}
+.seg input:focus-visible+span{outline:3px solid var(--coral);outline-offset:2px}
+.prev{margin:14px 0 0;padding:10px 12px;border-radius:10px;background:var(--card);color:var(--coral);font-size:15px}
+.prev.ok{color:var(--ink)}
+.rowb{all:unset;cursor:pointer;display:block;min-width:0;border-radius:6px}
+.rowb:hover{text-decoration:underline}
+.rowb:focus-visible{outline:3px solid var(--coral)}
+.rowb small{display:block;font-size:13px;color:var(--mute)}
+.btn.adddebt{margin:12px 16px 0}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -249,6 +258,36 @@ details.allc li small{display:block;font-size:13px;color:var(--mute)}
    <button type="button" class="btn danger" id="c-del" hidden>Excluir categoria</button>
    <button type="button" class="btn ghost" id="c-cancel">Cancelar</button>
    <button type="submit" class="btn" id="c-ok">Criar</button>
+  </div>
+ </form>
+</dialog>
+<dialog id="ddlg" class="wide">
+ <form method="dialog" id="dform2">
+  <h2 id="d2-title">Lançar dívida</h2>
+  <div class="two"><div><label for="d2-cat">Categoria</label><select id="d2-cat"></select></div>
+   <div><label for="d2-d">O que é</label><input id="d2-d" maxlength="60" placeholder="Ex.: Geladeira, Mercado"></div></div>
+  <div class="seg" role="radiogroup" aria-label="Tipo">
+   <label><input type="radio" name="d2-tipo" value="fix" checked><span>Essencial</span></label>
+   <label><input type="radio" name="d2-tipo" value="var"><span>Variável</span></label></div>
+  <div class="seg" role="radiogroup" aria-label="Como lançar">
+   <label><input type="radio" name="d2-modo" value="nova" checked><span>Compra nova (valor total)</span></label>
+   <label><input type="radio" name="d2-modo" value="rolando"><span>Já estou pagando (valor da parcela)</span></label></div>
+  <div id="d2-nova" class="three">
+   <div><label for="d2-v">Valor total</label><input id="d2-v" inputmode="decimal" placeholder="0,00"></div>
+   <div><label for="d2-n">Parcelas</label><input id="d2-n" type="number" min="1" max="120" value="1"></div>
+   <div><label for="d2-start">Mês da 1ª parcela</label><input id="d2-start" type="month"></div>
+  </div>
+  <div id="d2-rol" class="four" hidden>
+   <div><label for="d2-pv">Valor da parcela</label><input id="d2-pv" inputmode="decimal" placeholder="0,00"></div>
+   <div><label for="d2-ref">Mês da parcela atual</label><input id="d2-ref" type="month"></div>
+   <div><label for="d2-falta">Faltam (com a atual)</label><input id="d2-falta" type="number" min="1" max="120"></div>
+   <div><label for="d2-pagas">Já paguei (opcional)</label><input id="d2-pagas" type="number" min="0" max="119" value="0"></div>
+  </div>
+  <p class="prev" id="d2-prev"></p>
+  <div class="acts">
+   <button type="button" class="btn danger" id="d2-del" hidden>Excluir dívida</button>
+   <button type="button" class="btn ghost" id="d2-cancel">Cancelar</button>
+   <button type="submit" class="btn" id="d2-ok">Lançar</button>
   </div>
  </form>
 </dialog>
@@ -364,7 +403,7 @@ function ruleText(r){
 /* ---------- debt categories (card, loans...): purchases split in installments ---------- */
 const diffYm=(a,b)=>(+b.slice(0,4)-+a.slice(0,4))*12+(+b.slice(5)-+a.slice(5));
 const addYm=(a,n)=>{const t=+a.slice(0,4)*12+(+a.slice(5)-1)+n;return `${Math.floor(t/12)}-${pad2(t%12+1)}`};
-function parcel(c,k){const base=Math.floor(c.v*100/c.n)/100;return k===c.n?r2(c.v-base*(c.n-1)):base}
+function parcel(c,k){if(c.pv>0)return c.pv;const base=Math.floor(c.v*100/c.n)/100;return k===c.n?r2(c.v-base*(c.n-1)):base}
 const sortedCats=()=>Object.values(cats).sort((a,b)=>a.ord-b.ord);
 function catMonth(ym){
  const out={fix:0,var:0,by:{}};
@@ -528,7 +567,8 @@ function renderCat(){
  const p=curPeriod(),list=sortedCats(),isM=!!p.month,ym=ymOf(p),cm=isM?catMonth(ym):{fix:0,var:0,by:{}};
  $('hd').innerHTML=`<div class="hero"><div><div class="lbl">Categorias de dívidas em ${esc(label(p))}</div><div class="big">${brl.format(cm.fix+cm.var)}</div>
   <span class="tag">Essencial ${brl.format(cm.fix)} · Variável ${brl.format(cm.var)}</span>
-  <div class="sub">Cada compra entra no mês em que foi feita e, se for parcelada, nos meses seguintes. O total vai sozinho para a despesa fixa ou variável. <button class="chip mini" type="button" id="newcat">+ Nova categoria</button></div></div>
+  <div class="sub">Cada compra entra no mês em que foi feita e, se for parcelada, nos meses seguintes. O total vai sozinho para a despesa fixa ou variável.</div>
+  <div class="tools" style="margin-top:12px">${list.length?'<button class="chip" type="button" data-newdebt="">+ Lançar dívida</button>':''}<button class="chip" type="button" id="newcat">+ Nova categoria</button></div></div>
   <div class="eq">${list.length?list.map(c=>{const e=cm.by[c.id]||{fix:0,var:0};return `<div><span><i class="sw" style="--c:${esc(c.color)}"></i>${esc(c.name)}</span><b>${brl.format(e.fix+e.var)}</b></div>`}).join(''):'<div><span>Nenhuma categoria ainda</span><b></b></div>'}</div></div>`;
  const val=Object.assign(x=>{if(!x.month)return null;const c=catMonth(ymOf(x)),v=c.fix+c.var;return v>0?{cls:'neu',txt:num.format(v).replace(/,00$/,'')}:null},{year:()=>null});
  let content;
@@ -536,20 +576,14 @@ function renderCat(){
  else if(!isM)content=`<section class="card intro"><h2>Escolha um mês</h2><p>As compras das categorias entram nos meses do ano. Escolha um mês no menu para ver e lançar as parcelas.</p></section>`;
  else content=`<div class="grid">${list.map(c=>{
   const e=cm.by[c.id]||{fix:0,var:0,list:[]},fg=fgFor(c.color);
-  const rows=e.list.map(l=>`<div class="it inst" data-cid="${esc(c.id)}" data-id="${esc(l.x.id)}"><span class="d">${esc(l.x.d||'Compra')}<small>${l.x.n>1?`Parcela ${l.k} de ${l.x.n} · total ${brl.format(l.x.v)} · `:'À vista · '}${l.x.tipo==='var'?'Variável':'Essencial'}</small></span><span class="v">${num.format(l.v)}</span><button class="x" type="button" aria-label="Excluir ${esc(l.x.d||'compra')}" title="Excluir a compra (todas as parcelas)">×</button></div>`).join('');
+  const rows=e.list.map(l=>`<div class="it inst" data-cid="${esc(c.id)}" data-id="${esc(l.x.id)}"><button class="d rowb" type="button" data-editdebt="${esc(l.x.id)}" data-cid="${esc(c.id)}" title="Editar">${esc(l.x.d||'Compra')}<small>${l.x.n>1?`Parcela ${l.k} de ${l.x.n} · faltam ${l.x.n-l.k} depois desta · `:'À vista · '}${l.x.tipo==='var'?'Variável':'Essencial'}</small></button><span class="v">${num.format(l.v)}</span><button class="x" type="button" aria-label="Excluir ${esc(l.x.d||'compra')}" title="Excluir a compra (todas as parcelas)">×</button></div>`).join('');
   const all=[...c.compras].sort((a,b)=>a.start<b.start?1:-1);
   return `<section class="list catcard" style="--c:${esc(c.color)};--fg:${fg}" data-cid="${esc(c.id)}">
   <div class="lh"><h2>${esc(c.name)}</h2><span class="tot">${brl.format(e.fix+e.var)}</span></div>
   <div class="meta">Essencial ${brl.format(e.fix)} · Variável ${brl.format(e.var)} · <button class="linkb" type="button" data-editcat="${esc(c.id)}">Editar nome e cor</button></div>
   <div class="items">${rows||'<div class="empty">Nenhuma parcela neste mês.</div>'}</div>
-  <form class="catf" data-cid="${esc(c.id)}">
-   <input class="d" id="cf-d-${esc(c.id)}" placeholder="O que comprou" maxlength="60" aria-label="Descrição da compra">
-   <input class="v" id="cf-v-${esc(c.id)}" inputmode="decimal" placeholder="Valor total" aria-label="Valor total">
-   <label class="n"><span>Parcelas</span><input id="cf-n-${esc(c.id)}" type="number" min="1" max="120" value="1" inputmode="numeric"></label>
-   <select id="cf-t-${esc(c.id)}" aria-label="Tipo"><option value="fix">Essencial</option><option value="var">Variável</option></select>
-   <button type="submit" class="btn">Lançar em ${esc(MES[p.month-1].slice(0,3))}/${p.year}</button>
-  </form>
-  ${all.length?`<details class="allc"><summary>Todas as compras (${all.length})</summary><ul>${all.map(x=>{const end=addYm(x.start,x.n-1);return `<li><span>${esc(x.d||'Compra')}<small>${x.n>1?`${x.n}x de ${brl.format(parcel(x,1))} · ${ymLabel(x.start)} a ${ymLabel(end)}`:`À vista em ${ymLabel(x.start)}`} · ${x.tipo==='var'?'Variável':'Essencial'}</small></span><b>${brl.format(x.v)}</b></li>`}).join('')}</ul></details>`:''}
+  <button class="btn adddebt" type="button" data-newdebt="${esc(c.id)}">+ Lançar dívida em ${esc(c.name)}</button>
+  ${all.length?`<details class="allc"><summary>Todas as compras (${all.length})</summary><ul>${all.map(x=>{const end=addYm(x.start,x.n-1);return `<li><button class="rowb" type="button" data-editdebt="${esc(x.id)}" data-cid="${esc(c.id)}">${esc(x.d||'Compra')}<small>${x.n>1?`${x.n}x de ${brl.format(parcel(x,1))} · ${ymLabel(x.start)} a ${ymLabel(end)}`:`À vista em ${ymLabel(x.start)}`} · ${x.tipo==='var'?'Variável':'Essencial'}</small></button><b>${brl.format(x.v)}</b></li>`}).join('')}</ul></details>`:''}
   </section>`}).join('')}</div>`;
  $('body').innerHTML=`<div class="layout">${pickHTML(p,val)}<div>${content}</div></div>`;
 }
@@ -635,13 +669,6 @@ document.addEventListener('submit',e=>{
    if(tipo==='intervalo'){r.ate=$('rf-ate').value;if(!/^\d{4}-\d{2}$/.test(r.ate)||r.ate<r.de){$('rf-msg').textContent='O mês final precisa ser depois do inicial.';return}}}
   config.regras.push(r);saveCfg();render();status('Regra adicionada: '+ruleText(r));return;
  }
- if(f.classList.contains('catf')){
-  e.preventDefault();const c=cats[f.dataset.cid],p=get(cur);if(!c||!p.month)return;
-  const d=f.querySelector('.d').value.trim(),v=parse(f.querySelector('.v').value),n=Math.max(1,Math.min(120,parseInt(f.querySelector('input[type=number]').value)||1)),tipo=f.querySelector('select').value==='var'?'var':'fix';
-  if(isNaN(v)||v<=0){f.querySelector('.v').focus();return}
-  const x={id:uid(),d,v,n,start:ymOf(p),tipo};c.compras.push(x);saveCat(c);render();$('cf-d-'+c.id)?.focus();
-  status(n>1?`${d||'Compra'}: ${n}x de ${brl.format(parcel(x,1))} lançada de ${ymLabel(x.start)} a ${ymLabel(addYm(x.start,n-1))}.`:`${d||'Compra'} lançada em ${ymLabel(x.start)}.`);return;
- }
  if(!f.classList.contains('add'))return;e.preventDefault();
  const d=f.querySelector('.d').value.trim(),v=parse(f.querySelector('.v').value);
  if(isNaN(v)||(!d&&!v)){f.querySelector('.v').focus();return}
@@ -678,6 +705,8 @@ document.addEventListener('click',e=>{
  if(b.dataset.newy)return openDlg(null,+b.dataset.newy);
  if(b.dataset.opencat)return setView('cat');
  if(b.dataset.editcat)return openCat(cats[b.dataset.editcat]);
+ if(b.dataset.newdebt!==undefined)return openDebt(b.dataset.newdebt||sortedCats()[0]?.id,null);
+ if(b.dataset.editdebt){const c=cats[b.dataset.cid];return openDebt(c?.id,c?.compras.find(x=>x.id===b.dataset.editdebt))}
  if(b.id==='newcat'||b.id==='newcat2')return openCat(null);
  if(b.id==='t-imp')return $('file').click();
  if(b.id==='col-reset'){config.cores={};applyColors();saveCfg();render();return}
@@ -771,6 +800,77 @@ $('cform').addEventListener('submit',e=>{
 $('c-del').onclick=()=>{
  const c=editingCat;if(!c)return;delete cats[c.id];del('categorias/'+c.id);$('cdlg').close();render();
  showUndo(`Categoria “${c.name}” excluída`,()=>{cats[c.id]=c;saveCat(c);render()});
+};
+
+/* ---------- debt dialog: new purchase or a debt already being paid ---------- */
+let debt=null;
+const viewYm=()=>{const p=get(cur);return p&&p.month?ymOf(p):`${TY}-${pad2(TM)}`};
+function openDebt(cid,x){
+ if(!cid)return openCat(null);
+ debt={cid,x};
+ $('d2-title').textContent=x?'Editar dívida':'Lançar dívida';$('d2-ok').textContent=x?'Salvar':'Lançar';$('d2-del').hidden=!x;
+ $('d2-cat').innerHTML=sortedCats().map(c=>`<option value="${esc(c.id)}"${c.id===cid?' selected':''}>${esc(c.name)}</option>`).join('');
+ $('d2-d').value=x?x.d:'';
+ document.querySelector(`input[name=d2-tipo][value=${x&&x.tipo==='var'?'var':'fix'}]`).checked=true;
+ const ref=viewYm();
+ if(x&&x.pv>0){
+  const pagas=Math.max(0,Math.min(x.n-1,diffYm(x.start,ref)));
+  $('d2-pv').value=num.format(x.pv);$('d2-pagas').value=pagas;$('d2-falta').value=x.n-pagas;$('d2-ref').value=addYm(x.start,pagas);
+  document.querySelector('input[name=d2-modo][value=rolando]').checked=true;
+ }else{
+  $('d2-v').value=x?num.format(x.v):'';$('d2-n').value=x?x.n:1;$('d2-start').value=x?x.start:ref;
+  $('d2-pv').value='';$('d2-pagas').value=0;$('d2-falta').value='';$('d2-ref').value=ref;
+  document.querySelector('input[name=d2-modo][value=nova]').checked=true;
+ }
+ debtMode();$('ddlg').showModal();$('d2-d').focus();
+}
+function debtValues(){
+ const modo=document.querySelector('input[name=d2-modo]:checked').value,tipo=document.querySelector('input[name=d2-tipo]:checked').value;
+ if(modo==='nova'){
+  const v=parse($('d2-v').value),n=Math.max(1,Math.min(120,parseInt($('d2-n').value)||1)),start=$('d2-start').value;
+  if(isNaN(v)||v<=0)return {err:'Coloque o valor total da compra.'};
+  if(!/^\d{4}-\d{2}$/.test(start))return {err:'Escolha o mês da primeira parcela.'};
+  return {modo,tipo,v,n,start};
+ }
+ const pv=parse($('d2-pv').value),falta=parseInt($('d2-falta').value)||0,pagas=Math.max(0,parseInt($('d2-pagas').value)||0),ref=$('d2-ref').value;
+ if(isNaN(pv)||pv<=0)return {err:'Coloque o valor da parcela.'};
+ if(falta<1)return {err:'Diga quantas parcelas faltam, contando a do mês escolhido.'};
+ if(!/^\d{4}-\d{2}$/.test(ref))return {err:'Escolha o mês da parcela atual.'};
+ const n=Math.min(120,pagas+falta);return {modo,tipo,pv,n,start:addYm(ref,-pagas),v:r2(pv*n),pagas,falta,ref};
+}
+function debtMode(){
+ const nova=document.querySelector('input[name=d2-modo]:checked').value==='nova';
+ $('d2-nova').hidden=!nova;$('d2-rol').hidden=nova;debtPreview();
+}
+function debtPreview(){
+ const r=debtValues();
+ if(r.err){$('d2-prev').textContent=r.err;$('d2-prev').className='prev';return}
+ const end=addYm(r.start,r.n-1),each=r.pv||parcel({v:r.v,n:r.n},1);
+ $('d2-prev').className='prev ok';
+ $('d2-prev').textContent=r.modo==='nova'
+  ?(r.n>1?`${r.n}x de ${brl.format(each)}, de ${ymLabel(r.start)} a ${ymLabel(end)}. Total ${brl.format(r.v)}.`:`À vista em ${ymLabel(r.start)}: ${brl.format(r.v)}.`)
+  :`Parcela de ${brl.format(r.pv)}: ${r.pagas?`${r.pagas} já paga${r.pagas>1?'s':''} (desde ${ymLabel(r.start)}), `:''}${r.falta} a pagar de ${ymLabel(r.ref)} até ${ymLabel(end)}. Total ${brl.format(r.v)}.`;
+}
+$('dform2').addEventListener('input',debtPreview);
+$('dform2').addEventListener('change',e=>{if(e.target.name==='d2-modo')debtMode();else debtPreview()});
+$('d2-cancel').onclick=()=>$('ddlg').close();
+$('dform2').addEventListener('submit',e=>{
+ e.preventDefault();e.stopPropagation();
+ const r=debtValues();if(r.err){debtPreview();return}
+ const c=cats[$('d2-cat').value];if(!c)return;
+ const body={d:$('d2-d').value.trim(),v:r.v,n:r.n,start:r.start,tipo:r.tipo};if(r.pv)body.pv=r.pv;
+ const old=debt.x?cats[debt.cid]:null;
+ if(debt.x){Object.assign(debt.x,body);if(!r.pv)delete debt.x.pv;
+  if(old!==c){old.compras=old.compras.filter(x=>x!==debt.x);c.compras.push(debt.x);saveCat(old)}}
+ else c.compras.push({id:uid(),...body});
+ saveCat(c);$('ddlg').close();
+ status(`${body.d||'Dívida'} ${debt.x?'atualizada':'lançada'}: ${$('d2-prev').textContent}`);
+ if(view!=='cat')setView('cat');else render();
+});
+$('d2-del').onclick=()=>{
+ const c=cats[debt.cid],x=debt.x;if(!c||!x)return;const ix=c.compras.indexOf(x);if(ix<0)return;
+ c.compras.splice(ix,1);saveCat(c);$('ddlg').close();render();
+ showUndo(`“${x.d||'Dívida'}” excluída`,()=>{c.compras.splice(ix,0,x);saveCat(c);render()});
 };
 
 /* ---------- loading ---------- */
