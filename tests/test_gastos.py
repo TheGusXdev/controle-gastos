@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from openpyxl import Workbook  # noqa: E402
 
 from gastos import importer, updater  # noqa: E402
+from gastos.periods import assign_years, parse_label  # noqa: E402
 from gastos.store import Store, clean_items  # noqa: E402
 
 
@@ -48,6 +49,7 @@ def sample_xlsx() -> bytes:
     month_sheet(wb, "BASE")
     month_sheet(wb, "13 (NOV)", rec=[("Decimo", 1000)], fix=[("M", 125), ("Mãe", 500)], res=[(None, 300)])
     month_sheet(wb, "DEZ", rec=[("Pagamento", 1950)], fix=[("Pai", 1037), ("Nubank", 103)])
+    month_sheet(wb, "JAN", rec=[("Pagamento", 1950)], fix=[("Pai", 1400)])
     out = BytesIO()
     wb.save(out)
     return out.getvalue()
@@ -59,10 +61,20 @@ def test_pretty_name():
     assert importer.pretty_name("Viagem") == "Viagem"
 
 
+def test_parse_label_and_years():
+    assert parse_label("Dez")[:2] == (12, False)
+    assert parse_label("13º Nov")[:2] == (11, True)
+    assert parse_label("Férias") == (None, True, None, "Férias")
+    assert parse_label("Mar 2027") == (3, False, 2027, "Março")
+    got = assign_years(["13º Nov", "Dez", "13º Dez", "Jan", "Fev"], start=2026)
+    assert [(y, m, e) for y, m, e, _ in got] == [(2026, 11, True), (2026, 12, False), (2026, 12, True), (2027, 1, False), (2027, 2, False)]
+
+
 def test_read_workbook():
     r = importer.read_workbook(sample_xlsx())
-    names = [p["name"] for p in r["periodos"]]
-    assert names == ["13º Nov", "Dez"]
+    got = [(p["name"], p["month"]) for p in r["periodos"]]
+    assert got == [("13º Nov", None), ("Dezembro", 12), ("Janeiro", 1)]
+    assert r["periodos"][2]["year"] == r["periodos"][1]["year"] + 1
     assert "BASE" in r["puladas"]
     nov = r["periodos"][0]["items"]
     assert sum(i["v"] for i in nov if i["c"] == "fix") == 625
@@ -88,18 +100,44 @@ def test_clean_items_drops_bad_rows():
 
 def test_store_roundtrip_and_import_merge(tmp_path):
     s = Store(tmp_path)
-    s.put_period("p-1", {"name": "Dez", "ord": 1, "items": [{"id": "x", "c": "rec", "d": "Pagamento", "v": 10}]})
-    s.put_caixinha({"meta": 50, "items": []})
-    again = Store(tmp_path).snapshot()
-    assert again["periodos"]["p-1"]["items"][0]["v"] == 10
-    assert again["caixinha"]["meta"] == 50
     lido = importer.read_workbook(sample_xlsx())
+    year = lido["periodos"][1]["year"]
+    mid = f"m-{year}-12"
+    s.put_period(mid, {"name": "x", "items": [{"id": "x", "c": "rec", "d": "Pagamento", "v": 10}]})
+    s.put_period("p-ferias", {"name": "Férias", "year": year, "items": []})
+    s.put_caixinha({"meta": 50, "items": []})
+    s.put_years([2026, 2027, "lixo"])
+    again = Store(tmp_path).snapshot()
+    assert again["periodos"][mid]["items"][0]["v"] == 10
+    assert again["periodos"][mid]["name"] == "Dezembro" and again["periodos"][mid]["month"] == 12
+    assert again["periodos"]["p-ferias"]["month"] is None
+    assert again["caixinha"]["meta"] == 50
+    assert again["anos"] == [2026, 2027]
     res = Store(tmp_path).merge_import(lido["periodos"], lido["caixinha"])
-    assert res == {"adicionados": 1, "substituidos": 1, "caixinha": True}
+    assert res == {"adicionados": 2, "substituidos": 1, "caixinha": True}
     snap = Store(tmp_path).snapshot()
-    assert len(snap["periodos"]) == 2
-    assert sum(i["v"] for i in snap["periodos"]["p-1"]["items"] if i["c"] == "rec") == 1950
+    assert len(snap["periodos"]) == 4
+    assert sum(i["v"] for i in snap["periodos"][mid]["items"] if i["c"] == "rec") == 1950
+    assert f"m-{year + 1}-01" in snap["periodos"]
+    with pytest.raises(ValueError):
+        s.put_period("p-semano", {"name": "Sem ano", "items": []})
     assert list((tmp_path / "backups").glob("data-*.json"))
+
+
+def test_old_files_are_migrated(tmp_path):
+    import json
+
+    old = {"periodos": {
+        "p-a": {"name": "13º Nov", "ord": 1, "items": []},
+        "p-b": {"name": "Dez", "ord": 2, "items": [{"id": "i", "c": "rec", "d": "Pagamento", "v": 1950}]},
+        "p-c": {"name": "Jan", "ord": 3, "items": []},
+    }}
+    (tmp_path / "data.json").write_text(json.dumps(old), encoding="utf-8")
+    snap = Store(tmp_path).snapshot()["periodos"]
+    y = snap["p-a"]["year"]
+    assert snap["p-a"]["month"] is None and snap["p-a"]["name"] == "13º Nov"
+    assert snap[f"m-{y}-12"]["items"][0]["v"] == 1950
+    assert f"m-{y + 1}-01" in snap and "p-b" not in snap
 
 
 def test_corrupt_file_is_kept(tmp_path):
@@ -114,7 +152,8 @@ def test_api():
 
     c = TestClient(app)
     assert b"Controle de gastos" in c.get("/").content
-    assert c.put("/api/periodos/p-abc", json={"name": "Jan", "ord": 1, "items": [{"id": "i1", "c": "fix", "d": "Pai", "v": 1400}]}).status_code == 200
+    assert c.put("/api/periodos/p-abc", json={"name": "Férias", "year": 2027, "items": [{"id": "i1", "c": "fix", "d": "Pai", "v": 1400}]}).status_code == 200
+    assert c.put("/api/anos", json={"anos": [2026, 2027, 2028]}).json() == {"anos": [2026, 2027, 2028]}
     assert c.put("/api/periodos/../x", json={}).status_code in (400, 404)
     assert c.get("/api/dados").json()["periodos"]["p-abc"]["items"][0]["v"] == 1400
     r = c.post("/api/importar", files={"arquivo": ("p.xlsx", sample_xlsx())})

@@ -12,6 +12,7 @@ from io import BytesIO
 
 from openpyxl import load_workbook
 
+from .periods import assign_years
 from .store import new_id
 
 MONTHS = {"JAN": "Jan", "FEV": "Fev", "MAR": "Mar", "ABR": "Abr", "MAI": "Mai", "JUN": "Jun",
@@ -109,4 +110,6 @@ def read_workbook(data: bytes) -> dict:
             skipped.append(ws.title)
             continue
         periods.append({"name": pretty_name(ws.title), "items": items})
+    for p, (year, mo, extra, name) in zip(periods, assign_years([p["name"] for p in periods])):
+        p.update(year=year, month=None if extra else mo, extra=extra, name=name)
     return {"periodos": periods, "caixinha": caixinha, "puladas": skipped}

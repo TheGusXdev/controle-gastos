@@ -65,6 +65,11 @@ def excluir_periodo(pid: str):
     return {"ok": True}
 
 
+@app.put("/api/anos")
+def salvar_anos(body: dict):
+    return {"anos": store.put_years(body.get("anos"))}
+
+
 @app.put("/api/caixinha")
 def salvar_caixinha(body: dict):
     return store.put_caixinha(body)
