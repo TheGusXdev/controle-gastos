@@ -290,6 +290,8 @@ dialog.wide{max-width:min(94vw,640px);width:100%}
 .rcol h3{font-size:18px;margin-bottom:6px}
 .rcol label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
 .rcol input,.rcol select{font:inherit;font-size:16px;width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink)}
+.ympick{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:6px}
+.rcol .formmsg{color:var(--coral);font-weight:600;font-size:14px;margin:8px 0 0}
 .rcol .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .seg.sm span{min-height:38px;font-size:14px}
 .rcol .seg label{margin:0}
@@ -1516,10 +1518,11 @@ function rendaHTML(){
   ${fer.length?`<ul class="rlist">${fer.map(f=>{const F=calcFer(f);return `<li><span>${MES[+f.ini.slice(5)-1]} ${f.ini.slice(0,4)} · ${F.dg} dias${f.vender?' + 10 vendidos':''}<small>${F.modo==='calc'?fmtLine([`férias ${brl.format(F.fv)}`,`1/3 ${brl.format(F.terco)}`,F.abono?`abono ${brl.format(F.abono)} (sem desconto)`:'',`INSS ${brl.format(F.inss)}`,`IR ${brl.format(F.ir)}`]):'valor líquido informado'}</small>${F.salMenor!=null?`<small class="warnl">⚠ O salário pago em ${ymLabel(F.pay)} vem menor: cerca de ${brl.format(F.salMenor)}, porque parte dele veio adiantada nas férias.</small>`:''}</span>
    <b>${brl.format(F.liq)}<small><button class="linkb" type="button" data-ferl="${esc(f.id)}">Lançar</button> · <button class="linkb" type="button" data-ferx="${esc(f.id)}">Excluir</button></small></b></li>`}).join('')}</ul>`:''}
   <form id="ferf">
-   <div class="two"><div><label for="fe-ini">Mês em que começam</label><input id="fe-ini" type="month" value="${addYm(realYm,1)}"></div>
+   <div class="two"><div><label for="fe-mes">Mês em que começam</label><div class="ympick"><select id="fe-mes" aria-label="Mês">${MES.map((n,i)=>`<option value="${pad2(i+1)}"${i+1===TM?' selected':''}>${n}</option>`).join('')}</select><select id="fe-ano" aria-label="Ano">${years().map(yy=>`<option${yy===TY?' selected':''}>${yy}</option>`).join('')}</select></div></div>
     <div><label for="fe-d">Dias de descanso</label><select id="fe-d"><option value="30">30 dias</option><option value="20v">20 dias e vender 10</option><option value="20">20 dias</option><option value="15">15 dias</option><option value="10">10 dias</option></select></div></div>
    ${segR('fe-m',hasBruto()?'calc':'liquido',[['calc','Calcular pelo bruto'],['liquido','Informo o líquido']])}
    <div data-fe="liquido"${hasBruto()?' hidden':''}><label for="fe-l">Valor líquido das férias</label><input id="fe-l" inputmode="decimal" placeholder="0,00"></div>
+   <p class="formmsg" id="fe-msg" role="alert"></p>
    <div class="acts"><button class="btn" type="submit">Adicionar e lançar na aba Férias</button></div></form></div>
  </div>
  <p class="meta">Cálculo estimado com as tabelas de INSS e IR de 2026, com a isenção de IR até R$ 5.000. Horas extras, adicionais e outros descontos mudam o valor. Depois de lançar, a aba do 13º ou das férias mostra o valor recebido, e você distribui entre caixas, dívidas e gastos.</p>`;
@@ -1544,10 +1547,10 @@ document.addEventListener('submit',e=>{
   if(!calc13()){render();status(modo==='calc'?'Salve o salário bruto para calcular o 13º.':'Informe o valor líquido das parcelas.');return}
   launch13(+$('d13-y').value);return}
  if(f.id==='ferf'){e.preventDefault();e.stopPropagation();
-  const ini=$('fe-ini').value,dv=$('fe-d').value,modo=document.querySelector('input[name=fe-m]:checked').value;if(!/^\d{4}-\d{2}$/.test(ini))return $('fe-ini').focus();
+  const ini=`${$('fe-ano').value}-${$('fe-mes').value}`,dv=$('fe-d').value,modo=document.querySelector('input[name=fe-m]:checked').value,msg=t=>{$('fe-msg').textContent=t};
   const fe={id:'f'+uid(),ini,dias:parseInt(dv),vender:dv==='20v',modo};
-  if(modo==='liquido'){fe.liquido=P('fe-l');if(!fe.liquido)return $('fe-l').focus()}
-  else if(!hasBruto()){status('Salve o salário bruto para calcular as férias, ou escolha “Informo o líquido”.');return}
+  if(modo==='liquido'){fe.liquido=P('fe-l');if(!fe.liquido){msg('Coloque o valor líquido que você vai receber nas férias (está no aviso de férias ou no holerite).');return $('fe-l').focus()}}
+  else if(!hasBruto()){msg('Para calcular, salve antes o salário bruto no card Salário, ou escolha “Informo o líquido”.');return}
   config.ferias=[...(config.ferias||[]),fe];saveCfg();launchFer(fe);return}
 },true);
 
