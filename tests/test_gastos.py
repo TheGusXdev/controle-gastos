@@ -304,5 +304,9 @@ def test_salary_13th_vacation(tmp_path):
     assert cfg["decimo"] == {"modo": "calc", "meses": 12, "l1": 0, "l2": 0}
     assert [f["ini"] for f in cfg["ferias"]] == ["2027-07", "2027-12"]
     assert cfg["ferias"][0]["vender"] is True and cfg["ferias"][1]["liquido"] == 4000 and cfg["ferias"][1]["dias"] == 30
+    s.put_config({"invest": {"modo": "pct", "v": 150}})
+    assert Store(tmp_path).snapshot()["config"]["invest"] == {"modo": "pct", "v": 100}
+    s.put_config({"invest": {"modo": "valor", "v": 0}})
+    assert "invest" not in Store(tmp_path).snapshot()["config"]
     s.put_config({})
     assert "salario" not in Store(tmp_path).snapshot()["config"]
