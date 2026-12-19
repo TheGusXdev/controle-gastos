@@ -197,7 +197,7 @@ export function cleanConfig(c) {
   for (const [k, d] of [['fix', 50], ['var', 30], ['res', 20]]) padrao[k] = pct(k in pad ? pad[k] : d);
   const outCores = {};
   for (const k of COLOR_KEYS) if (HEX.test(str(cores[k]))) outCores[k] = cores[k];
-  return { ...extra(c, ['cores', 'padrao', 'regras', 'recorrentes', 'atrasadas', 'salario', 'decimo', 'ferias']), cores: outCores, padrao, regras, recorrentes: cleanRecorrentes(c.recorrentes), atrasadas: cleanAtrasadas(c.atrasadas), ...cleanRenda(c) };
+  return { ...extra(c, ['cores', 'padrao', 'regras', 'recorrentes', 'atrasadas', 'salario', 'decimo', 'ferias', 'invest']), cores: outCores, padrao, regras, recorrentes: cleanRecorrentes(c.recorrentes), atrasadas: cleanAtrasadas(c.atrasadas), ...cleanRenda(c) };
 }
 
 const intOr = (v, d) => { const n = int(v); return Number.isFinite(n) ? n : d; };
@@ -229,6 +229,13 @@ export function cleanRenda(c) {
     fer.push(row);
   }
   if (fer.length) out.ferias = fer.slice(0, 12);
+  const inv = isObj(c.invest) ? c.invest : null;
+  if (inv) {
+    const modo = ['valor', 'pct'].includes(inv.modo) ? inv.modo : 'valor';
+    let v = Math.max(0, num(inv.v));
+    if (modo === 'pct') v = Math.min(100, v);
+    if (v) out.invest = { modo, v }; // investimento padrão de cada mês
+  }
   return out;
 }
 
