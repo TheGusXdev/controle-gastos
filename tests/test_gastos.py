@@ -308,5 +308,13 @@ def test_salary_13th_vacation(tmp_path):
     assert Store(tmp_path).snapshot()["config"]["invest"] == {"modo": "pct", "v": 100}
     s.put_config({"invest": {"modo": "valor", "v": 0}})
     assert "invest" not in Store(tmp_path).snapshot()["config"]
+    s.put_config({"investimentos": [{"id": "i1", "name": "Reserva", "v": 400, "cx": "xemerg", "de": "2027-01", "meses": 200},
+                                    {"name": "", "modo": "pct", "v": 300, "de": "2027-02"}, {"name": "sem mês", "v": 1}],
+                  "ferias": [{"id": "f1", "ini": "2026-12", "d1": 28, "dias": 20}]})
+    cfg = Store(tmp_path).snapshot()["config"]
+    inv = cfg["investimentos"]
+    assert inv[0] == {"id": "i1", "name": "Reserva", "modo": "valor", "v": 400, "de": "2027-01", "meses": 120, "cx": "xemerg"}
+    assert inv[1]["name"] == "Investimento" and inv[1]["v"] == 100 and inv[1]["meses"] == 12 and len(inv) == 2
+    assert cfg["ferias"][0]["d1"] == 28
     s.put_config({})
     assert "salario" not in Store(tmp_path).snapshot()["config"]

@@ -304,6 +304,7 @@ def clean_renda(c: dict) -> dict:
         except (TypeError, ValueError):
             dias = 30
         row = {"id": fid, "ini": f["ini"], "dias": dias, "vender": f.get("vender") is True,
+               "d1": _day(f.get("d1")) or 1,  # dia em que as férias começam
                "modo": "liquido" if f.get("modo") == "liquido" else "calc"}
         liq = max(0.0, _num(f.get("liquido")))
         if liq:
@@ -311,6 +312,29 @@ def clean_renda(c: dict) -> dict:
         fer.append(row)
     if fer:
         out["ferias"] = fer[:12]
+    invs, seen = [], set()
+    for v in c.get("investimentos") if isinstance(c.get("investimentos"), list) else []:
+        if not isinstance(v, dict) or not _ym(v.get("de")):
+            continue
+        vid = str(v.get("id") or "")
+        if not _ID.match(vid) or vid in seen:
+            vid = new_id("i")
+        seen.add(vid)
+        modo = v.get("modo") if v.get("modo") in ("valor", "pct") else "valor"
+        val = max(0.0, _num(v.get("v")))
+        if modo == "pct":
+            val = min(100.0, val)
+        try:
+            meses = max(1, min(120, int(v.get("meses") or 12)))
+        except (TypeError, ValueError):
+            meses = 12
+        row = {"id": vid, "name": str(v.get("name") or "").strip()[:40] or "Investimento",
+               "modo": modo, "v": val, "de": v["de"], "meses": meses}
+        if _ID.match(str(v.get("cx") or "")):
+            row["cx"] = str(v["cx"])  # caixa que recebe este investimento
+        invs.append(row)
+    if invs:
+        out["investimentos"] = invs[:30]  # investimentos padrão lançados nos meses
     inv = c.get("invest") if isinstance(c.get("invest"), dict) else None
     if inv:
         modo = inv.get("modo") if inv.get("modo") in ("valor", "pct") else "valor"
