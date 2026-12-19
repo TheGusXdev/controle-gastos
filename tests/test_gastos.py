@@ -291,3 +291,18 @@ def test_overdue_debts(tmp_path):
     assert at[0] == {"id": "a1", "credor": "Banco X", "original": 3000, "status": "aberta", "avista": 900}
     assert at[1]["n"] == 10 and at[1]["parcela"] == 80 and at[1]["entrada"] == 100 and at[1]["obs"] == "Feirão"
     assert at[2]["credor"] == "Dívida" and at[2]["original"] == 0 and at[2]["status"] == "aberta" and "n" not in at[2]
+
+
+def test_salary_13th_vacation(tmp_path):
+    s = Store(tmp_path)
+    s.put_config({"salario": {"modo": "bruto", "bruto": 6000, "dep": 1, "dia": 5, "de": "2027-01"},
+                  "decimo": {"modo": "calc", "meses": 20},
+                  "ferias": [{"id": "f1", "ini": "2027-07", "dias": 20, "vender": True},
+                             {"id": "f2", "ini": "julho"}, {"ini": "2027-12", "modo": "liquido", "liquido": 4000}]})
+    cfg = Store(tmp_path).snapshot()["config"]
+    assert cfg["salario"] == {"modo": "bruto", "bruto": 6000, "liquido": 0, "de": "2027-01", "dep": 1, "dia": 5}
+    assert cfg["decimo"] == {"modo": "calc", "meses": 12, "l1": 0, "l2": 0}
+    assert [f["ini"] for f in cfg["ferias"]] == ["2027-07", "2027-12"]
+    assert cfg["ferias"][0]["vender"] is True and cfg["ferias"][1]["liquido"] == 4000 and cfg["ferias"][1]["dias"] == 30
+    s.put_config({})
+    assert "salario" not in Store(tmp_path).snapshot()["config"]

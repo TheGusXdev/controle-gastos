@@ -277,6 +277,7 @@ dialog.wide{max-width:min(94vw,640px);width:100%}
 .simf{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:14px;padding:12px;border-radius:12px;background:var(--bg)}
 .simf>b{flex:1 1 100%}
 .simf label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute);flex:1 1 130px}
+.simf select{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg);color:var(--ink)}
 .simf input{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink)}
 .verdict{margin:10px 0 0;padding:10px 12px;border-radius:10px;font-weight:600}
 .verdict.ok{background:color-mix(in srgb,var(--ok) 14%,transparent)}.verdict.bad{background:color-mix(in srgb,var(--coral) 16%,transparent)}
@@ -284,6 +285,22 @@ dialog.wide{max-width:min(94vw,640px);width:100%}
 .tips{margin:14px 0 0;padding-left:20px;font-size:14px;color:var(--mute);display:grid;gap:4px}
 .atr .tools{flex:none;justify-content:flex-end}.atr.quitada .rowb,.atr.acordo .rowb{opacity:.75}
 .reccard .it{grid-template-columns:minmax(0,1fr) 7.2em 8px}
+.rgrid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin-top:12px}
+.rcol{background:var(--bg);border-radius:12px;padding:14px 16px}
+.rcol h3{font-size:18px;margin-bottom:6px}
+.rcol label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+.rcol input,.rcol select{font:inherit;font-size:16px;width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink)}
+.rcol .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.seg.sm span{min-height:38px;font-size:14px}
+.rcol .seg label{margin:0}
+.calcl{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--card);font-size:15px;line-height:1.6}
+.warnl{color:#9a6a00!important;font-weight:600}
+.rcol .rlist small{display:block}
+.rcol .rlist li{flex-direction:column;align-items:stretch;gap:4px}
+.rcol .rlist li>b{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:18px}
+.rcol .rlist li>b small{display:inline;font-weight:400}
+.dist{background:var(--card);border:1px dashed var(--ok);border-radius:14px;padding:18px 16px 14px;margin-bottom:20px}
+.dist .lh h2{font-size:19px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -677,7 +694,7 @@ function renderMes(){
    extra=sortedCats().filter(x=>t.cat.by[x.id]?.[c.k]>0).map(x=>catRow(x,t.cat.by[x.id],c.k)).join('')}
   return listHTML(c.n,c.s||'Ex.: Salário',items,t[c.k],ml,c.k,extra)}).join('')}</div>`;
  $('body').innerHTML=`<div class="layout">${pickHTML(p,monthBadge)}
-  <div>${prev?`<div class="copy"><span>Este mês está vazio.</span><button type="button" class="btn" id="copyprev" data-from="${esc(prev.id)}">Copiar receita e despesas fixas de ${esc(label(prev))}</button></div>`:''}${grid}</div></div>`;
+  <div>${isExtraPay(p)?distHTML(p):''}${prev?`<div class="copy"><span>Este mês está vazio.</span><button type="button" class="btn" id="copyprev" data-from="${esc(prev.id)}">Copiar receita e despesas fixas de ${esc(label(prev))}</button></div>`:''}${grid}</div></div>`;
 }
 function renderCx(){
  const p=curPeriod();
@@ -865,6 +882,10 @@ document.addEventListener('click',e=>{
  if(b.dataset.boxdn)return moveBox(b.dataset.boxdn,1);
  if(b.id==='newrec')return openRec(null);
  if(b.id==='newatr')return openAtr(null);
+ if(b.dataset.v2)return setView(b.dataset.v2);
+ if(b.id==='sl-del'){const old=config.salario;delete config.salario;saveCfg();refreshSalary();render();showUndo('Salário removido dos próximos meses',()=>{config.salario=old;saveCfg();refreshSalary();render()});return}
+ if(b.dataset.ferl){const f=(config.ferias||[]).find(x=>x.id===b.dataset.ferl);if(f)launchFer(f);return}
+ if(b.dataset.ferx){const l=config.ferias||[],ix=l.findIndex(x=>x.id===b.dataset.ferx);if(ix<0)return;const [f]=l.splice(ix,1);saveCfg();refreshSalary();render();showUndo('Férias excluídas (a aba continua)',()=>{l.splice(ix,0,f);saveCfg();refreshSalary();render()});return}
  if(b.dataset.editatr)return openAtr(atr().find(a=>a.id===b.dataset.editatr));
  if(b.dataset.atrpay){const a=atr().find(x=>x.id===b.dataset.id);if(a)closeAtr(a,b.dataset.atrpay);return}
  if(b.dataset.editrec)return openRec((config.recorrentes||[]).find(r=>r.id===b.dataset.editrec));
@@ -1047,7 +1068,9 @@ const pOf=ym=>get(mid(+ym.slice(0,4),+ym.slice(5)));
 const KN={rec:'Receita',fix:'Essencial',var:'Variável'};
 function recDue(p){
  if(!p||!p.month)return [];const ym=ymOf(p),skip=p.skip||[];
- return (config.recorrentes||[]).filter(r=>r.de<=ym&&(!r.ate||ym<=r.ate)&&!skip.includes(r.id)&&!p.items.some(i=>i.rid===r.id));
+ // Salário: não lança se o mês já tem um salário lançado à mão
+ const hasSal=p.items.some(i=>i.c==='rec'&&!i.rid&&/sal[aá]rio/i.test(i.d||''));
+ return recsFor(ym).filter(r=>r.de<=ym&&(!r.ate||ym<=r.ate)&&!skip.includes(r.id)&&!p.items.some(i=>i.rid===r.id)&&!(r.id==='salario'&&hasSal));
 }
 const recItem=r=>{const it={id:uid(),c:r.k,d:r.d,v:r.v,rid:r.id};if(r.dia&&r.k!=='rec')it.dia=r.dia;return it};
 function applyRec(p){
@@ -1075,9 +1098,10 @@ function fillBoxes(list,dir,pool){
 function boxes(){
  const fc=fixCost(),list=sortedBoxes(),ids=new Set(list.map(b=>b.id)),dir={};let pool=0,plan=0;
  for(const i of cx.items){const s=i.c==='in'?+i.v||0:-(+i.v||0);if(i.cx&&ids.has(i.cx))dir[i.cx]=(dir[i.cx]||0)+s;else pool+=s}
- for(const {i} of allRes())i.ok?pool+=+i.v||0:plan+=+i.v||0;
+ const dirP={};
+ for(const {i} of allRes()){const v=+i.v||0,to=i.cx&&ids.has(i.cx)?i.cx:null;if(i.ok){if(to)dir[to]=(dir[to]||0)+v;else pool+=v}else{if(to)dirP[to]=(dirP[to]||0)+v;else plan+=v}}
  const base=list.map(b=>({b,goal:boxGoal(b,fc),have:r2(dir[b.id]||0)}));
- const real=fillBoxes(base,dir,r2(pool)),prev=fillBoxes(base,dir,r2(pool+plan));
+ const real=fillBoxes(base,dir,r2(pool)),prev=fillBoxes(base.map(o=>({...o,have:r2(o.have+(dirP[o.b.id]||0))})),dir,r2(pool+plan));
  real.forEach((o,k)=>{o.prev=prev[k].saldo;o.full=o.goal>0&&o.saldo>=o.goal-0.004});
  const filling=real.find(o=>!o.full);if(filling)filling.now=true;
  return {list:real,fc};
@@ -1199,7 +1223,7 @@ function renderAlerts(){
 function togglePaid(kind,pid,id,ym){
  if(kind==='cat'){const c=cats[id];if(!c)return;const s=new Set(c.pagos||[]);s.has(ym)?s.delete(ym):s.add(ym);c.pagos=[...s].sort();saveCat(c);return}
  const p=ensure(pid);if(!p)return;
- if(kind==='rec'){const r=(config.recorrentes||[]).find(x=>x.id===id);if(!r)return;const it=recItem(r);it.pago=true;p.items.push(it);savePeriod(p);return}
+ if(kind==='rec'){const r=recsFor(ym).find(x=>x.id===id);if(!r)return;const it=recItem(r);it.pago=true;p.items.push(it);savePeriod(p);return}
  const i=p.items.find(x=>x.id===id);if(!i)return;if(i.pago)delete i.pago;else i.pago=true;savePeriod(p);
 }
 function duesHTML(ym,title){
@@ -1274,10 +1298,12 @@ function diagnose(p){
 function recCard(ym){
  const l=config.recorrentes||[],on=r=>r.de<=ym&&(!r.ate||ym<=r.ate),tot=r2(l.filter(r=>on(r)&&r.k!=='rec').reduce((a,r)=>a+r.v,0)),shut=folded.has('recorrentes');
  const rows=l.map(r=>`<div class="it inst"><button class="d rowb" type="button" data-editrec="${esc(r.id)}" title="Editar">${esc(r.d)}<small>${KN[r.k]}${r.dia&&r.k!=='rec'?' · vence dia '+r.dia:''} · ${on(r)?'desde '+ymLabel(r.de):r.de>ym?'começa em '+ymLabel(r.de):'terminou em '+ymLabel(r.ate)}${r.ate&&on(r)?' até '+ymLabel(r.ate):''}</small></button><span class="v">${num.format(r.v)}</span><span></span></div>`).join('');
+ const sr=salRec(ym<realYm?realYm:ym);
+ const salRow=sal()?`<div class="it inst"><button class="d rowb" type="button" data-v2="plan">${esc(sr?sr.d:'Salário líquido')}<small>Receita${sal().dia?' · cai dia '+sal().dia:''} · ajuste em Planejamento</small></button><span class="v">${num.format(sr?sr.v:salLiq())}</span><span></span></div>`:'';
  return `<section class="list catcard reccard${shut?' shut':''}" style="--c:#4b5a66;--fg:#ffffff">
  <div class="lh"><button class="fold" type="button" data-fold="recorrentes" aria-expanded="${!shut}"><span class="chev" aria-hidden="true">▾</span><h2>Recorrentes</h2>${shut&&l.length?`<span class="cnt">${l.length} ${l.length>1?'contas':'conta'}</span>`:''}</button><span class="tot">${brl.format(tot)}</span></div>
  <div class="meta">Contas que se repetem todo mês, como aluguel, internet ou salário. Entram sozinhas nos meses, do mês atual em diante.</div>
- <div class="items">${rows||'<div class="empty">Nenhuma conta recorrente ainda.</div>'}</div>
+ <div class="items">${salRow}${rows||(salRow?'':'<div class="empty">Nenhuma conta recorrente ainda.</div>')}</div>
  <button class="btn adddebt" type="button" id="newrec">+ Nova recorrente</button></section>`;
 }
 let editingRec=null;
@@ -1396,6 +1422,160 @@ $('aform').addEventListener('submit',e=>{
 });
 $('a-del').onclick=()=>{const a=editingAtr,l=atr(),ix=l.indexOf(a);if(ix<0)return;l.splice(ix,1);saveCfg();$('adlg').close();render();showUndo(`“${a.credor}” excluída`,()=>{l.splice(ix,0,a);saveCfg();render()})};
 
+/* ---------- salário, 13º e férias (tabelas de 2026: INSS e IR com isenção até R$ 5.000) ---------- */
+const INSS_T=[[1621.00,.075],[2902.84,.09],[4354.27,.12],[8475.55,.14]];
+const IR_T=[[2428.80,0,0],[2826.65,.075,182.16],[3751.05,.15,394.16],[4664.68,.225,675.49],[Infinity,.275,908.73]];
+const IR_DEP=189.59,IR_SIMPL=607.20;
+function inss(b){let t=0,prev=0;for(const [lim,r] of INSS_T){if(b<=prev)break;t+=(Math.min(b,lim)-prev)*r;prev=lim}return r2(t)}
+function irTab(base){for(const [lim,r,d] of IR_T)if(base<=lim)return Math.max(0,base*r-d);return 0}
+// renda = rendimento bruto do mês (base da redução de 2026); simpl = pode usar o desconto simplificado
+function irrf(renda,inssV,dep,simpl=true){
+ const ded=inssV+dep*IR_DEP,base=Math.max(0,renda-(simpl?Math.max(ded,IR_SIMPL):ded));let t=irTab(base);
+ if(renda<=5000)t=0;else if(renda<=7350)t=Math.max(0,t-(978.62-0.133145*renda));
+ return r2(t);
+}
+const sal=()=>config.salario||null;
+function salNet(b,dep){const i=inss(b),r=irrf(b,i,dep);return {bruto:r2(b),inss:i,ir:r,liq:r2(b-i-r)}}
+const salLiq=()=>{const s=sal();if(!s)return 0;return s.modo==='bruto'?salNet(s.bruto,s.dep||0).liq:s.liquido};
+const hasBruto=()=>{const s=sal();return !!(s&&s.modo==='bruto'&&s.bruto>0)};
+function calc13(){
+ const d=config.decimo||{modo:'calc',meses:12},s=sal();
+ if(d.modo==='liquido')return d.l1||d.l2?{modo:'liquido',p1:d.l1,p2:d.l2,liq:r2(d.l1+d.l2)}:null;
+ if(!hasBruto())return null;
+ const b=r2(s.bruto*d.meses/12),p1=r2(b/2),i=inss(b),r=irrf(b,i,s.dep||0,false);
+ return {modo:'calc',bruto:b,p1,inss:i,ir:r,p2:r2(b-p1-i-r),liq:r2(b-i-r),meses:d.meses};
+}
+function calcFer(f){
+ const s=sal(),dg=f.vender?Math.min(20,f.dias):f.dias,pay=addYm(f.ini,1);
+ if(f.modo==='liquido'||!hasBruto()){
+  const base=salLiq(),less=base?r2(base*(30-dg)/30):null;
+  return {modo:'liquido',liq:f.liquido||0,dg,pay,salMenor:less};
+ }
+ const b=s.bruto,dep=s.dep||0,fv=r2(b*dg/30),terco=r2(fv/3),abono=f.vender?r2(b*10/30*4/3):0,worked=r2(b*Math.max(0,30-dg)/30); // dias vendidos também são trabalhados e pagos no salário
+ // INSS do mês junta férias e dias trabalhados; o IR das férias é calculado à parte
+ const iT=inss(worked+fv+terco),iF=worked+fv+terco>0?r2(iT*(fv+terco)/(worked+fv+terco)):0,iW=r2(iT-iF);
+ const irF=irrf(fv+terco,iF,dep),irW=irrf(worked,iW,dep);
+ return {modo:'calc',fv,terco,abono,inss:iF,ir:irF,liq:r2(fv+terco+abono-iF-irF),dg,pay,salMenor:r2(worked-iW-irW),worked};
+}
+function salRec(ym){
+ const s=sal();if(!s||ym<s.de)return null;
+ let v=salLiq(),d='Salário líquido';
+ for(const f of config.ferias||[])if(addYm(f.ini,1)===ym){const F=calcFer(f);if(F.salMenor!=null){v=F.salMenor;d=`Salário líquido (menor por causa das férias de ${ymLabel(f.ini)})`}}
+ const r={id:'salario',d,v,k:'rec',de:s.de};if(s.dia)r.dia=s.dia;return v>0?r:null;
+}
+function recsFor(ym){const s=salRec(ym);return s?[...(config.recorrentes||[]),s]:(config.recorrentes||[])}
+function refreshSalary(){
+ // Atualiza o salário já lançado nos meses de agora em diante
+ for(const p of Object.values(periods))if(p.month&&ymOf(p)>=realYm){const i=p.items.find(x=>x.rid==='salario'&&!x.pago);if(!i)continue;const r=salRec(ymOf(p));if(!r){p.items=p.items.filter(x=>x!==i)}else{i.v=r.v;i.d=r.d}savePeriod(p)}
+ applyRec(pOf(realYm));
+}
+function extraTab(year,name,match){
+ let p=Object.values(periods).find(x=>x.year===year&&!x.month&&match(x.name));
+ if(!p){p={id:'p-'+uid(),name,year,month:null,ord:Math.max(0,...Object.values(periods).map(x=>x.ord||0))+1,items:[]};periods[p.id]=p}
+ return p;
+}
+function launch13(year){
+ const D=calc13();if(!D)return;
+ const p=extraTab(year,'13º salário',n=>/^13/.test(n.trim()));
+ p.items=p.items.filter(i=>i.rid!=='d13a'&&i.rid!=='d13b');
+ p.items.unshift({id:uid(),c:'rec',d:'13º 1ª parcela (até 30/11)',v:D.p1,rid:'d13a'},{id:uid(),c:'rec',d:'13º 2ª parcela (até 20/12)',v:D.p2,rid:'d13b'});
+ savePeriod(p);cur=p.id;openYears.add(year);setView('mes');status(`13º de ${year} lançado: ${brl.format(D.liq)} líquido. Agora distribua o valor nesta aba.`);
+}
+function launchFer(f){
+ const F=calcFer(f),y=+f.ini.slice(0,4),m=+f.ini.slice(5),name=`Férias ${MES[m-1]}`,rid='fer'+f.id;
+ const p=extraTab(y,name,n=>n.trim().toLowerCase()===name.toLowerCase()||Object.values(periods).some(x=>x.name===n&&x.items.some(i=>i.rid===rid)));
+ p.items=p.items.filter(i=>i.rid!==rid);
+ p.items.unshift({id:uid(),c:'rec',d:F.modo==='calc'?`Férias + 1/3${F.abono?' + abono':''} (líquido)`:'Férias (líquido)',v:F.liq,rid});
+ savePeriod(p);refreshSalary();cur=p.id;openYears.add(y);setView('mes');status(`Férias de ${ymLabel(f.ini)} lançadas: ${brl.format(F.liq)}. Agora distribua o valor nesta aba.`);
+}
+const fmtLine=(parts)=>parts.filter(Boolean).join(' · ');
+function rendaHTML(){
+ const s=sal()||{modo:'bruto',bruto:0,liquido:0,dep:0,de:realYm},N=s.modo==='bruto'&&s.bruto>0?salNet(s.bruto,s.dep||0):null;
+ const d=config.decimo||{modo:'calc',meses:12,l1:0,l2:0},D=calc13(),y13=TM===12?TY+1:TY;
+ const segR=(name,val,opts)=>`<div class="seg sm" role="radiogroup">${opts.map(([v,t])=>`<label><input type="radio" name="${name}" value="${v}"${v===val?' checked':''}><span>${t}</span></label>`).join('')}</div>`;
+ const fer=(config.ferias||[]).slice().sort((a,b)=>a.ini<b.ini?-1:1);
+ return `<div class="rgrid">
+ <form id="salf" class="rcol"><h3>Salário</h3>
+  ${segR('sl-m',s.modo,[['bruto','Informo o bruto'],['liquido','Informo o líquido']])}
+  <div class="two"><div data-sl="bruto"${s.modo==='bruto'?'':' hidden'}><label for="sl-b">Salário bruto</label><input id="sl-b" inputmode="decimal" value="${s.bruto?num.format(s.bruto):''}" placeholder="0,00"></div>
+   <div data-sl="liquido"${s.modo==='liquido'?'':' hidden'}><label for="sl-l">Salário líquido</label><input id="sl-l" inputmode="decimal" value="${s.liquido?num.format(s.liquido):''}" placeholder="0,00"></div>
+   <div data-sl="bruto"${s.modo==='bruto'?'':' hidden'}><label for="sl-dep">Dependentes</label><input id="sl-dep" type="number" min="0" max="20" value="${s.dep||0}"></div></div>
+  <div class="two"><div><label for="sl-dia">Dia do pagamento</label><input id="sl-dia" type="number" min="1" max="31" value="${s.dia||''}" placeholder="Ex.: 5"></div>
+   <div><label for="sl-de">Entra a partir de</label><input id="sl-de" type="month" value="${s.de||realYm}"></div></div>
+  ${N?`<p class="calcl">Bruto ${brl.format(N.bruto)} − INSS ${brl.format(N.inss)} − IR ${brl.format(N.ir)} = <b>${brl.format(N.liq)} líquido</b></p>`:''}
+  <p class="meta">Entra sozinho como receita em cada mês, do mês atual em diante.</p>
+  <div class="acts"><button class="btn" type="submit">Salvar salário</button>${config.salario?'<button class="btn ghost" type="button" id="sl-del">Remover</button>':''}</div></form>
+ <form id="d13f" class="rcol"><h3>13º salário</h3>
+  ${segR('d13-m',d.modo,[['calc','Calcular pelo bruto'],['liquido','Informo o líquido']])}
+  <div data-d13="calc"${d.modo==='calc'?'':' hidden'}><label for="d13-mes">Meses trabalhados no ano</label><input id="d13-mes" type="number" min="1" max="12" value="${d.meses||12}"></div>
+  <div class="two" data-d13="liquido"${d.modo==='liquido'?'':' hidden'}><div><label for="d13-l1">1ª parcela líquida</label><input id="d13-l1" inputmode="decimal" value="${d.l1?num.format(d.l1):''}" placeholder="0,00"></div><div><label for="d13-l2">2ª parcela líquida</label><input id="d13-l2" inputmode="decimal" value="${d.l2?num.format(d.l2):''}" placeholder="0,00"></div></div>
+  <label for="d13-y">Ano</label><select id="d13-y">${years().map(yy=>`<option${yy===y13?' selected':''}>${yy}</option>`).join('')}</select>
+  ${D?`<p class="calcl">${D.modo==='calc'?`13º bruto ${brl.format(D.bruto)}${D.meses<12?' ('+D.meses+'/12)':''}<br>1ª parcela até 30/11: <b>${brl.format(D.p1)}</b>, sem descontos<br>2ª parcela até 20/12: <b>${brl.format(D.p2)}</b> (desconta INSS ${brl.format(D.inss)} e IR ${brl.format(D.ir)})`:`1ª parcela ${brl.format(D.p1)} · 2ª parcela ${brl.format(D.p2)}`}<br>Total líquido: <b>${brl.format(D.liq)}</b></p>`:d.modo==='calc'?'<p class="meta">Para calcular, salve o salário bruto ao lado, ou escolha “Informo o líquido”.</p>':''}
+  <div class="acts"><button class="btn" type="submit">Salvar e lançar na aba 13º</button></div></form>
+ <div class="rcol"><h3>Férias</h3>
+  ${fer.length?`<ul class="rlist">${fer.map(f=>{const F=calcFer(f);return `<li><span>${MES[+f.ini.slice(5)-1]} ${f.ini.slice(0,4)} · ${F.dg} dias${f.vender?' + 10 vendidos':''}<small>${F.modo==='calc'?fmtLine([`férias ${brl.format(F.fv)}`,`1/3 ${brl.format(F.terco)}`,F.abono?`abono ${brl.format(F.abono)} (sem desconto)`:'',`INSS ${brl.format(F.inss)}`,`IR ${brl.format(F.ir)}`]):'valor líquido informado'}</small>${F.salMenor!=null?`<small class="warnl">⚠ O salário pago em ${ymLabel(F.pay)} vem menor: cerca de ${brl.format(F.salMenor)}, porque parte dele veio adiantada nas férias.</small>`:''}</span>
+   <b>${brl.format(F.liq)}<small><button class="linkb" type="button" data-ferl="${esc(f.id)}">Lançar</button> · <button class="linkb" type="button" data-ferx="${esc(f.id)}">Excluir</button></small></b></li>`}).join('')}</ul>`:''}
+  <form id="ferf">
+   <div class="two"><div><label for="fe-ini">Mês em que começam</label><input id="fe-ini" type="month" value="${addYm(realYm,1)}"></div>
+    <div><label for="fe-d">Dias de descanso</label><select id="fe-d"><option value="30">30 dias</option><option value="20v">20 dias e vender 10</option><option value="20">20 dias</option><option value="15">15 dias</option><option value="10">10 dias</option></select></div></div>
+   ${segR('fe-m',hasBruto()?'calc':'liquido',[['calc','Calcular pelo bruto'],['liquido','Informo o líquido']])}
+   <div data-fe="liquido"${hasBruto()?' hidden':''}><label for="fe-l">Valor líquido das férias</label><input id="fe-l" inputmode="decimal" placeholder="0,00"></div>
+   <div class="acts"><button class="btn" type="submit">Adicionar e lançar na aba Férias</button></div></form></div>
+ </div>
+ <p class="meta">Cálculo estimado com as tabelas de INSS e IR de 2026, com a isenção de IR até R$ 5.000. Horas extras, adicionais e outros descontos mudam o valor. Depois de lançar, a aba do 13º ou das férias mostra o valor recebido, e você distribui entre caixas, dívidas e gastos.</p>`;
+}
+function rendaToggle(){
+ const m=document.querySelector('input[name=sl-m]:checked')?.value;document.querySelectorAll('[data-sl]').forEach(e=>e.hidden=e.dataset.sl!==m);
+ const d=document.querySelector('input[name=d13-m]:checked')?.value;document.querySelectorAll('[data-d13]').forEach(e=>e.hidden=e.dataset.d13!==d);
+ const f=document.querySelector('input[name=fe-m]:checked')?.value;document.querySelectorAll('[data-fe]').forEach(e=>e.hidden=e.dataset.fe!==f);
+}
+document.addEventListener('change',e=>{if(['sl-m','d13-m','fe-m'].includes(e.target.name))rendaToggle()});
+document.addEventListener('submit',e=>{
+ const f=e.target,P=id=>{const v=parse($(id).value);return isNaN(v)?0:Math.max(0,v)};
+ if(f.id==='salf'){e.preventDefault();e.stopPropagation();
+  const modo=document.querySelector('input[name=sl-m]:checked').value,s={modo,bruto:P('sl-b'),liquido:P('sl-l'),dep:parseInt($('sl-dep').value)||0,de:$('sl-de').value||realYm};
+  const dia=parseInt($('sl-dia').value)||0;if(dia>=1&&dia<=31)s.dia=dia;
+  if(modo==='bruto'?!s.bruto:!s.liquido)return $(modo==='bruto'?'sl-b':'sl-l').focus();
+  if(modo==='bruto')s.liquido=salNet(s.bruto,s.dep).liq;
+  config.salario=s;saveCfg();refreshSalary();render();status(`Salário salvo: ${brl.format(salLiq())} líquido entra sozinho a partir de ${ymLabel(s.de<realYm?realYm:s.de)}.`);return}
+ if(f.id==='d13f'){e.preventDefault();e.stopPropagation();
+  const modo=document.querySelector('input[name=d13-m]:checked').value;
+  config.decimo={modo,meses:Math.max(1,Math.min(12,parseInt($('d13-mes').value)||12)),l1:P('d13-l1'),l2:P('d13-l2')};saveCfg();
+  if(!calc13()){render();status(modo==='calc'?'Salve o salário bruto para calcular o 13º.':'Informe o valor líquido das parcelas.');return}
+  launch13(+$('d13-y').value);return}
+ if(f.id==='ferf'){e.preventDefault();e.stopPropagation();
+  const ini=$('fe-ini').value,dv=$('fe-d').value,modo=document.querySelector('input[name=fe-m]:checked').value;if(!/^\d{4}-\d{2}$/.test(ini))return $('fe-ini').focus();
+  const fe={id:'f'+uid(),ini,dias:parseInt(dv),vender:dv==='20v',modo};
+  if(modo==='liquido'){fe.liquido=P('fe-l');if(!fe.liquido)return $('fe-l').focus()}
+  else if(!hasBruto()){status('Salve o salário bruto para calcular as férias, ou escolha “Informo o líquido”.');return}
+  config.ferias=[...(config.ferias||[]),fe];saveCfg();launchFer(fe);return}
+},true);
+
+/* ---------- distribuir o 13º ou as férias (dentro da aba) ---------- */
+const isExtraPay=p=>p&&!p.month&&p.items.some(i=>/^(d13|fer)/.test(i.rid||''));
+function distHTML(p){
+ const t=calc(p),open=atr().filter(a=>a.status==='aberta'),boxesL=sortedBoxes();
+ return `<section class="dist"><div class="lh"><h2>Distribuir ${esc(p.name)}</h2><span class="tot">Sobra ${brl.format(t.result)}</span></div>
+ <p class="meta">Recebido ${brl.format(t.rec)} · já distribuído ${brl.format(t.out)}. Escolha para onde vai cada parte: o valor entra na lista certa desta aba.</p>
+ <form id="distf" class="simf"><label style="flex:2 1 220px"><span>Para onde</span><select id="ds-to">
+  ${boxesL.map(b=>`<option value="cx:${esc(b.id)}">Guardar na caixa ${esc(b.name)}</option>`).join('')}
+  ${open.map(a=>`<option value="at:${esc(a.id)}">Pagar dívida atrasada: ${esc(a.credor)}${a.avista?' (à vista '+brl.format(a.avista)+')':''}</option>`).join('')}
+  <option value="fix">Gasto essencial</option><option value="var">Gasto variável (ex.: viagem, presentes)</option></select></label>
+  <label><span>Descrição</span><input id="ds-d" maxlength="60" placeholder="Opcional"></label>
+  <label><span>Valor</span><input id="ds-v" inputmode="decimal" placeholder="0,00"></label>
+  <button class="btn" type="submit">Distribuir</button></form></section>`;
+}
+document.addEventListener('change',e=>{if(e.target.id!=='ds-to')return;const v=e.target.value;if(v.startsWith('at:')){const a=atr().find(x=>x.id===v.slice(3));if(a){$('ds-v').value=num.format(a.avista||a.original);$('ds-d').value='Dívida: '+a.credor}}});
+document.addEventListener('submit',e=>{
+ if(e.target.id!=='distf')return;e.preventDefault();e.stopPropagation();
+ const p=ensure(cur),to=$('ds-to').value,v=parse($('ds-v').value);if(isNaN(v)||v<=0)return $('ds-v').focus();
+ let d=$('ds-d').value.trim(),it;
+ if(to.startsWith('cx:')){const b=cx.caixas.find(x=>x.id===to.slice(3));it={id:uid(),c:'res',d:d||('Caixa '+(b?b.name:'')),v,cx:to.slice(3)}}
+ else if(to.startsWith('at:')){const a=atr().find(x=>x.id===to.slice(3));it={id:uid(),c:'fix',d:d||('Dívida: '+(a?a.credor:'')),v}}
+ else it={id:uid(),c:to,d,v};
+ p.items.push(it);savePeriod(p);render();status(`${brl.format(v)} distribuído.`);
+},true);
+
 /* ---------- aba Planejamento ---------- */
 function renderPlan(){
  applyRec(pOf(realYm));
@@ -1408,6 +1588,7 @@ function renderPlan(){
  $('body').innerHTML=`<div class="plangrid">
   <section class="card wide2"><h2>Vencimentos</h2><div class="duegrid">${duesHTML(realYm,'Este mês')}${duesHTML(addYm(realYm,1),'Próximo mês')}</div></section>
   <section class="card wide2"><h2>Diagnóstico de ${esc(label(dp))}</h2><p class="meta">Escolha outro mês na aba Meses para ver o diagnóstico dele.</p><ul class="diag">${D.map(x=>`<li class="${x.cls}">${x.txt}</li>`).join('')}</ul></section>
+  <section class="card wide2"><h2>Salário, 13º e férias</h2><p class="meta">Cadastre o salário uma vez e ele entra sozinho todo mês. O app calcula o 13º e as férias, cria as abas deles e mostra o salário menor depois das férias.</p>${rendaHTML()}</section>
   <section class="card wide2"><h2>Previsão dos próximos meses</h2><p class="meta">Quanto sobra em cada mês depois do que já está comprometido e da reserva mínima. Use para decidir se cabe uma compra parcelada nova.</p>${forecastHTML()}</section>
   <section class="card wide2"><h2>Dívidas atrasadas</h2><p class="meta">Cadastre as dívidas em atraso, como as que aparecem no Serasa, com as propostas de pagamento que o credor oferece. O app monta um plano que cabe no que sobra do seu mês, sem atrapalhar as contas em dia.</p>${atrHTML()}</section>
  </div>`;
@@ -1420,7 +1601,7 @@ function fromServer(d){
  cx={items:(d.caixinha?.items||[]).map(i=>({...i})),meta:+d.caixinha?.meta||0,caixas:(d.caixinha?.caixas||[]).map(b=>({...b}))};
  anos=(d.anos||[]).map(Number);
  cats={};for(const [id,c] of Object.entries(d.categorias||{}))cats[id]={id,name:String(c.name||'Categoria'),color:isHex(c.color)?c.color:'#7a5af8',ord:+c.ord||0,compras:(c.compras||[]).map(x=>({...x})),...(c.venc?{venc:+c.venc}:{}),...(c.teto?{teto:+c.teto}:{}),...(c.pagos?{pagos:[...c.pagos]}:{})};
- const cf=d.config||{};config={cores:{...(cf.cores||{})},padrao:{fix:50,var:30,res:20,...(cf.padrao||{})},regras:(cf.regras||[]).map(r=>({...r})),recorrentes:(cf.recorrentes||[]).map(r=>({...r})),atrasadas:(cf.atrasadas||[]).map(a=>({...a}))};
+ const cf=d.config||{};config={cores:{...(cf.cores||{})},padrao:{fix:50,var:30,res:20,...(cf.padrao||{})},regras:(cf.regras||[]).map(r=>({...r})),recorrentes:(cf.recorrentes||[]).map(r=>({...r})),atrasadas:(cf.atrasadas||[]).map(a=>({...a})),...(cf.salario?{salario:{...cf.salario}}:{}),...(cf.decimo?{decimo:{...cf.decimo}}:{}),ferias:(cf.ferias||[]).map(f=>({...f}))};
  applyColors();
 }
 async function boot(){

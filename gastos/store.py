@@ -263,7 +263,55 @@ def clean_config(c: dict) -> dict:
     padrao = {k: max(0.0, min(100.0, _num(pad.get(k, d)))) for k, d in (("fix", 50), ("var", 30), ("res", 20))}
     return {"cores": {k: cores[k] for k in COLOR_KEYS if _HEX.match(str(cores.get(k) or ""))},
             "padrao": padrao, "regras": regras, "recorrentes": clean_recorrentes(c.get("recorrentes")),
-            "atrasadas": clean_atrasadas(c.get("atrasadas"))}
+            "atrasadas": clean_atrasadas(c.get("atrasadas")),
+            **clean_renda(c)}
+
+
+def clean_renda(c: dict) -> dict:
+    """Salário (bruto ou líquido), 13º e férias, usados para calcular e lançar esses valores."""
+    out = {}
+    s = c.get("salario") if isinstance(c.get("salario"), dict) else None
+    if s and _ym(s.get("de")):
+        row = {"modo": "liquido" if s.get("modo") == "liquido" else "bruto",
+               "bruto": max(0.0, _num(s.get("bruto"))), "liquido": max(0.0, _num(s.get("liquido"))), "de": s["de"]}
+        try:
+            row["dep"] = max(0, min(20, int(s.get("dep") or 0)))
+        except (TypeError, ValueError):
+            row["dep"] = 0
+        dia = _day(s.get("dia"))
+        if dia:
+            row["dia"] = dia
+        if row["bruto"] or row["liquido"]:
+            out["salario"] = row
+    d = c.get("decimo") if isinstance(c.get("decimo"), dict) else None
+    if d:
+        try:
+            meses = max(1, min(12, int(d.get("meses") or 12)))
+        except (TypeError, ValueError):
+            meses = 12
+        out["decimo"] = {"modo": "liquido" if d.get("modo") == "liquido" else "calc", "meses": meses,
+                         "l1": max(0.0, _num(d.get("l1"))), "l2": max(0.0, _num(d.get("l2")))}
+    fer, seen = [], set()
+    for f in c.get("ferias") if isinstance(c.get("ferias"), list) else []:
+        if not isinstance(f, dict) or not _ym(f.get("ini")):
+            continue
+        fid = str(f.get("id") or "")
+        if not _ID.match(fid) or fid in seen:
+            fid = new_id("f")
+        seen.add(fid)
+        try:
+            dias = max(5, min(30, int(f.get("dias") or 30)))
+        except (TypeError, ValueError):
+            dias = 30
+        row = {"id": fid, "ini": f["ini"], "dias": dias, "vender": f.get("vender") is True,
+               "modo": "liquido" if f.get("modo") == "liquido" else "calc"}
+        liq = max(0.0, _num(f.get("liquido")))
+        if liq:
+            row["liquido"] = liq
+        fer.append(row)
+    if fer:
+        out["ferias"] = fer[:12]
+    return out
 
 
 def clean_atrasadas(v) -> list:
