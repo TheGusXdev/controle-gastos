@@ -102,6 +102,7 @@ form.add button,.btn{min-height:44px;border:0;border-radius:8px;background:var(-
 .keyrow span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
 .hfig{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:20px;margin-top:22px}
 .hfig div{border-top:1px solid rgba(230,245,200,.3);padding-top:10px}
+.hsub{display:block;font-size:14px;color:#cfe3d9;margin-top:2px}
 .hfig b{display:block;font:700 28px "Inter Tight",sans-serif;margin-top:2px}
 dialog{border:0;border-radius:14px;padding:22px;max-width:min(92vw,420px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(0,20,16,.55)}
@@ -742,10 +743,12 @@ function renderHist(){
  const tot=rows.reduce((a,r)=>addT(a,r.t),zero());tot.good=tot.res>=tot.minRes-0.004;
  const n=all?rows.reduce((a,r)=>a+r.n,0):rows.length;
  const max=Math.max(1,...rows.map(({t})=>Math.max(t.rec,t.out)));
+ // Reserva prevista: tudo o que foi planejado para guardar nesses meses, guardado ou não
+ const resPlan=r2((all?ys:[histY]).reduce((a,y)=>{const {ms,ex}=yearTabs(y);return a+[...ms,...ex].filter(hasData).reduce((b,p)=>b+sum(p.items.filter(i=>i.c==='res')),0)},0));
  $('hd').innerHTML=`<div class="chips" role="tablist" aria-label="Ano"><button class="chip" type="button" data-hy="all" aria-current="${all}">Todos os anos</button>${ys.map(y=>`<button class="chip" type="button" data-hy="${y}" aria-current="${y===histY}">${y}</button>`).join('')}</div>
   <div class="hero" style="grid-template-columns:minmax(0,1fr)"><div><div class="lbl">${all?'Todos os anos':histY}: somando ${n} ${n===1?'aba':'abas'} com lançamentos, só valores consolidados</div>
   <div class="big">${brl.format(tot.result)}</div><span class="tag${tot.good?'':' bad'}">${tot.good?'Guardou o mínimo da reserva':'Não guardou o mínimo da reserva'}</span></div>
-  <div class="hfig"><div><span class="lbl">Receita total</span><b>${brl.format(tot.rec)}</b></div><div><span class="lbl">Saídas totais</span><b>${brl.format(tot.out)}</b></div><div><span class="lbl">Reserva guardada</span><b>${brl.format(tot.res)}</b></div></div></div>`;
+  <div class="hfig"><div><span class="lbl">Receita total</span><b>${brl.format(tot.rec)}</b></div><div><span class="lbl">Saídas totais</span><b>${brl.format(tot.out)}</b></div><div><span class="lbl">Reserva guardada</span><b>${brl.format(tot.res)}</b></div><div><span class="lbl">Reserva prevista</span><b>${brl.format(resPlan)}</b><small class="hsub">${resPlan>tot.res+0.004?'faltam guardar '+brl.format(resPlan-tot.res):resPlan>0?'tudo guardado':'nada planejado'}</small></div></div></div>`;
  $('body').innerHTML=rows.length?`<div class="keyrow"><span style="--c:var(--c-fix)">Despesa fixa</span><span style="--c:var(--c-var)">Despesa variável</span><span style="--c:var(--c-res)">Reserva guardada</span></div>
  <div class="hist">${rows.map(({name,t})=>`<div class="hrow"><h3>${esc(name)}</h3>
   <div class="bars"><div class="stack" title="Receita ${brl.format(t.rec)}"><i class="c-fix" style="width:${t.fix/max*100}%"></i><i class="c-var" style="width:${t.var/max*100}%"></i><i class="c-res" style="width:${t.res/max*100}%"></i></div>
