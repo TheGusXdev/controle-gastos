@@ -15,6 +15,21 @@ export const newId = (prefix = '') => prefix + Array.from(crypto.getRandomValues
 export const validId = id => ID.test(String(id ?? ''));
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const str = v => (v === null || v === undefined ? '' : String(v));
+const clone = v => JSON.parse(JSON.stringify(v));
+
+/**
+ * Campos que este arquivo não conhece (criados por uma versão mais nova do app do PC)
+ * passam do jeito que vieram, para o celular nunca apagá-los ao sincronizar.
+ */
+function extra(src, known) {
+  const out = {};
+  if (!isObj(src)) return out;
+  for (const [k, v] of Object.entries(src)) {
+    if (known.includes(k) || k === '__proto__' || k === 'constructor' || v === undefined) continue;
+    try { out[k] = clone(v); } catch { /* valor que não vira JSON */ }
+  }
+  return out;
+}
 
 export function num(v) {
   if (typeof v === 'boolean') v = v ? 1 : 0;
@@ -41,7 +56,7 @@ export function cleanItems(items, cats) {
     let iid = str(i.id);
     if (!ID.test(iid) || seen.has(iid)) iid = newId();
     seen.add(iid);
-    const row = { id: iid, c: i.c, d: str(i.d).trim().slice(0, 60), v: num(i.v) };
+    const row = { ...extra(i, ['id', 'c', 'd', 'v', 'ok', 'okd', 'p']), id: iid, c: i.c, d: str(i.d).trim().slice(0, 60), v: num(i.v) };
     if (i.c === 'res' && i.ok === true) { row.ok = true; row.okd = str(i.okd).slice(0, 10); }
     if ('p' in i && ID.test(str(i.p))) row.p = str(i.p);
     out.push(row);
@@ -53,6 +68,7 @@ export function cleanPeriod(p, pid = '') {
   const ym = parseMonthId(pid);
   const name = str(p.name || 'Sem nome').trim().slice(0, 40) || 'Sem nome';
   return {
+    ...extra(p, ['name', 'year', 'month', 'ord', 'items']),
     name: ym ? MONTHS[ym[1] - 1] : name,
     year: ym ? ym[0] : year(p.year),
     month: ym ? ym[1] : null,
@@ -67,7 +83,7 @@ export function cleanCaixinha(c) {
   const items = cleanItems(c.items, CX_CATS);
   const t = new Date();
   for (const i of items) if (!('p' in i)) i.p = monthId(t.getFullYear(), t.getMonth() + 1);
-  return { meta: Math.max(0, num(c.meta)), items };
+  return { ...extra(c, ['meta', 'items']), meta: Math.max(0, num(c.meta)), items };
 }
 
 const ym = v => (YM.test(str(v)) ? str(v) : null);
@@ -81,13 +97,13 @@ export function cleanCategory(c) {
     seen.add(iid);
     let n = parseInt(i.n || 1, 10);
     n = Number.isFinite(n) ? Math.max(1, Math.min(120, n)) : 1;
-    const row = { id: iid, d: str(i.d).trim().slice(0, 60), v: Math.max(0, num(i.v)), n, start: i.start, tipo: i.tipo === 'var' ? 'var' : 'fix' };
+    const row = { ...extra(i, ['id', 'd', 'v', 'n', 'start', 'tipo', 'pv']), id: iid, d: str(i.d).trim().slice(0, 60), v: Math.max(0, num(i.v)), n, start: i.start, tipo: i.tipo === 'var' ? 'var' : 'fix' };
     const pv = Math.max(0, num(i.pv));
     if (pv > 0) { row.pv = pv; row.v = Math.round(pv * n * 100) / 100; }
     compras.push(row);
   }
   const color = str(c.color);
-  return { name: str(c.name || 'Categoria').trim().slice(0, 40) || 'Categoria', color: HEX.test(color) ? color : '#7a5af8', ord: num(c.ord), compras };
+  return { ...extra(c, ['name', 'color', 'ord', 'compras']), name: str(c.name || 'Categoria').trim().slice(0, 40) || 'Categoria', color: HEX.test(color) ? color : '#7a5af8', ord: num(c.ord), compras };
 }
 
 const pct = v => Math.max(0, Math.min(100, num(v)));
@@ -97,7 +113,7 @@ export function cleanConfig(c) {
   const regras = [];
   for (const r of Array.isArray(c.regras) ? c.regras : []) {
     if (!isObj(r) || !['desde', 'mes', 'intervalo', 'aba'].includes(r.tipo)) continue;
-    const rule = { id: ID.test(str(r.id)) ? str(r.id) : newId(), tipo: r.tipo, fix: pct(r.fix), var: pct(r.var), res: pct(r.res) };
+    const rule = { ...extra(r, ['id', 'tipo', 'fix', 'var', 'res', 'aba', 'de', 'ate']), id: ID.test(str(r.id)) ? str(r.id) : newId(), tipo: r.tipo, fix: pct(r.fix), var: pct(r.var), res: pct(r.res) };
     if (r.tipo === 'aba') {
       if (!validId(r.aba)) continue;
       rule.aba = str(r.aba);
@@ -118,7 +134,7 @@ export function cleanConfig(c) {
   for (const [k, d] of [['fix', 50], ['var', 30], ['res', 20]]) padrao[k] = pct(k in pad ? pad[k] : d);
   const outCores = {};
   for (const k of COLOR_KEYS) if (HEX.test(str(cores[k]))) outCores[k] = cores[k];
-  return { cores: outCores, padrao, regras };
+  return { ...extra(c, ['cores', 'padrao', 'regras']), cores: outCores, padrao, regras };
 }
 
 /** Limpa um data.json inteiro (deste aparelho, da nuvem ou de um backup). */
@@ -143,7 +159,6 @@ export function normalize(raw) {
   };
 }
 
-const clone = v => JSON.parse(JSON.stringify(v));
 
 /** Comparação sem depender da ordem das chaves. */
 export function same(a, b) {

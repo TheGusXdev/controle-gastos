@@ -109,3 +109,22 @@ test('compara versões', () => {
   assert.ok(!isNewer('v1.0.3', 'v1.0.3'));
   assert.ok(!isNewer('v1.0.3', 'dev'));
 });
+
+test('campos novos do app do PC não somem no celular', async () => {
+  const raw = {
+    periodos: { 'm-2027-01': { name: 'Janeiro', year: 2027, month: 1, skip: ['r1'], items: [{ id: 'a', c: 'fix', d: 'Luz', v: 90, dia: 10, pago: true, rid: 'r1' }] } },
+    caixinha: { meta: 10, caixas: [{ id: 'k1', name: 'Viagem', alvo: 3000 }], items: [{ id: 'i', c: 'in', d: 'x', v: 1, p: 'm-2027-01', cx: 'k1' }] },
+    categorias: { c1: { name: 'Cartão', venc: 5, teto: 800, pagos: ['2027-01'], compras: [{ id: 'q', d: 'TV', v: 300, n: 3, start: '2027-01', juros: 2.5 }] } },
+    config: { recorrentes: [{ id: 'r1', d: 'Luz', v: 90, k: 'fix', dia: 10 }] },
+  };
+  const d = normalize(raw);
+  assert.deepEqual(d.periodos['m-2027-01'].skip, ['r1']);
+  assert.equal(d.periodos['m-2027-01'].items[0].rid, 'r1');
+  assert.equal(d.periodos['m-2027-01'].items[0].pago, true);
+  assert.equal(d.caixinha.caixas[0].name, 'Viagem');
+  assert.equal(d.caixinha.items[0].cx, 'k1');
+  assert.equal(d.categorias.c1.teto, 800);
+  assert.equal(d.categorias.c1.compras[0].juros, 2.5);
+  assert.equal(d.config.recorrentes[0].d, 'Luz');
+  assert.ok(same(normalize(d), d));
+});
