@@ -14,8 +14,8 @@ android {
         applicationId "io.github.thegusxdev.controlegastos"
         minSdkVersion rootProject.ext.minSdkVersion
         // O GitHub Actions passa a versão do release (v1.0.N vira versionCode N)
-        versionCode (System.getenv("GASTOS_VERSION_CODE") ?: "1") as Integer
-        versionName System.getenv("GASTOS_VERSION_NAME") ?: "dev"
+        versionCode = (System.getenv("GASTOS_VERSION_CODE") ?: "1").toInteger()
+        versionName = System.getenv("GASTOS_VERSION_NAME") ?: "dev"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
