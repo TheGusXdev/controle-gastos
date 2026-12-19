@@ -1,0 +1,64 @@
+name: Gerar executável do Windows
+
+on:
+  push:
+    branches: [main]
+    paths: ["gastos/**", "ControleGastos.py", "requirements.txt", "assets/**", "tests/**", ".github/workflows/build.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Testes
+        run: python -m pytest -q
+
+      - name: Gravar a versão no app
+        shell: bash
+        run: echo 'VERSION = "v1.0.${{ github.run_number }}"' > gastos/_version.py
+
+      - name: Gerar ControleGastos.exe
+        run: >
+          pyinstaller ControleGastos.py --name ControleGastos --onefile --windowed --noconfirm
+          --icon assets/icon.ico
+          --add-data "gastos/static;gastos/static"
+          --collect-submodules uvicorn
+
+      - name: Conferir que o executável abre
+        shell: pwsh
+        env:
+          GASTOS_DATA_DIR: ${{ runner.temp }}\gastos-selftest
+        run: |
+          $p = Start-Process dist\ControleGastos.exe -ArgumentList "--selftest" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { Get-Content "$env:GASTOS_DATA_DIR\gastos.log" -ErrorAction SilentlyContinue; exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ControleGastos-windows
+          path: dist/ControleGastos.exe
+
+      - name: Publicar na página de downloads
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Controle de gastos 1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          files: dist/ControleGastos.exe
+          body: |
+            Baixe o **ControleGastos.exe** abaixo e dê dois cliques para abrir.
+            Na primeira vez o Windows pode mostrar "O Windows protegeu o computador": clique em **Mais informações** e depois em **Executar assim mesmo**.
