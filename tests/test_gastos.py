@@ -202,3 +202,8 @@ def test_reserve_approval_and_caixinha_months(tmp_path):
     cx = {i["id"]: i for i in snap["caixinha"]["items"]}
     assert cx["c1"]["p"] == "m-2026-11"
     assert cx["c2"]["p"].startswith("m-") and cx["c3"]["p"].startswith("m-")
+
+
+def test_restart_env_is_clean():
+    env = updater.clean_env({"PATH": "x", "_PYI_APPLICATION_HOME_DIR": "C:/Temp/_MEI1", "_PYI_PARENT_PROCESS_LEVEL": "1", "_MEIPASS2": "y"})
+    assert env == {"PATH": "x", "PYINSTALLER_RESET_ENVIRONMENT": "1"}

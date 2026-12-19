@@ -22,7 +22,7 @@ jobs:
       - name: Instalar dependências
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pyinstaller
+          pip install -r requirements.txt "pyinstaller>=6.10"
 
       - name: Testes
         run: python -m pytest -q
@@ -30,6 +30,11 @@ jobs:
       - name: Gravar a versão no app
         shell: bash
         run: echo 'VERSION = "v1.0.${{ github.run_number }}"' > gastos/_version.py
+
+      - name: Pegar o resumo da mudança
+        id: notas
+        shell: bash
+        run: echo "titulo=$(git log -1 --format=%s)" >> "$GITHUB_OUTPUT"
 
       - name: Gerar ControleGastos.exe
         run: >
@@ -60,5 +65,7 @@ jobs:
           make_latest: true
           files: dist/ControleGastos.exe
           body: |
+            Novidades: ${{ steps.notas.outputs.titulo }}
+
             Baixe o **ControleGastos.exe** abaixo e dê dois cliques para abrir.
             Na primeira vez o Windows pode mostrar "O Windows protegeu o computador": clique em **Mais informações** e depois em **Executar assim mesmo**.

@@ -105,6 +105,19 @@ del "%~f0"
 """
 
 
+def clean_env(base: dict | None = None) -> dict:
+    """Ambiente para o app reaberto rodar como um app novo.
+
+    Sem isso, o .exe novo herda as variáveis internas do PyInstaller do .exe
+    antigo, tenta usar a pasta _MEI dele (que já foi apagada) e mostra
+    "Failed to load Python DLL".
+    """
+    env = {k: v for k, v in (os.environ if base is None else base).items()
+           if not k.upper().startswith("_PYI") and k.upper() != "_MEIPASS2"}
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    return env
+
+
 def apply() -> None:
     """Baixa a versão nova, agenda a troca do .exe e fecha o app (ele reabre sozinho)."""
     s = available()
@@ -121,7 +134,7 @@ def apply() -> None:
         bat = Path(tempfile.gettempdir()) / "controlegastos-atualizar.bat"
         bat.write_text(SWAP_BAT.format(new=new, target=target), encoding="utf-8")
         flags = 0x08000000 | 0x00000008  # CREATE_NO_WINDOW | DETACHED_PROCESS
-        subprocess.Popen(["cmd", "/c", str(bat)], creationflags=flags, close_fds=True)
+        subprocess.Popen(["cmd", "/c", str(bat)], creationflags=flags, close_fds=True, env=clean_env())
         log.info("Atualizando para %s", s["latest"])
     except Exception:
         with _lock:

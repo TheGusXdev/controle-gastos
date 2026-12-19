@@ -101,6 +101,9 @@ dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-
 .toast button{background:var(--lime);color:var(--g);border:0;border-radius:8px;min-height:40px;padding:0 14px;font:600 15px Inter,sans-serif;cursor:pointer}
 .upd{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:var(--lime);color:var(--g);border-radius:12px;padding:10px 12px 10px 16px;margin-top:16px}
 .upd .btn{background:var(--g)!important;color:#fff}
+.upd .btn.ghost{background:transparent!important;color:var(--g);border:1px solid var(--g)}
+.newv{background:var(--card);border-radius:10px;padding:12px 14px;margin-top:12px}
+.newv p{white-space:pre-line;margin:6px 0 0;max-height:9em;overflow:auto}
 .tools{display:flex;gap:6px;flex-wrap:wrap}
 .overlay{position:fixed;inset:0;background:var(--g);color:#fff;display:grid;place-items:center;text-align:center;padding:24px;z-index:9}
 .overlay h2{font-size:32px;margin-bottom:10px}
@@ -162,7 +165,7 @@ dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-
     <button id="t-about" type="button">Sobre</button>
    </nav>
   </div>
-  <div class="upd" id="upd" hidden><span id="updmsg"></span><span class="tools"><button class="btn" id="upd-go" type="button">Atualizar agora</button></span></div>
+  <div class="upd" id="upd" hidden><span id="updmsg"></span><span class="tools"><button class="btn ghost" id="upd-no" type="button">Agora não</button><button class="btn" id="upd-go" type="button">Atualizar agora</button></span></div>
   <div id="hd"></div>
  </div>
 </header>
@@ -191,9 +194,16 @@ dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-
  <h2>Controle de gastos</h2>
  <p>Versão <b id="ver">…</b></p>
  <p class="mute" id="vermsg">Seus dados ficam só neste computador.</p>
- <div class="acts" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px">
+ <div class="acts" id="ab-acts" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px">
   <button type="button" class="btn ghost" id="ab-check">Procurar atualização</button>
   <button type="button" class="btn" id="ab-close">Fechar</button>
+ </div>
+ <div id="ab-new" hidden>
+  <div class="newv"><b id="ab-newt"></b><p id="ab-notes" class="mute"></p></div>
+  <div class="acts" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px">
+   <button type="button" class="btn ghost" id="ab-cancel">Cancelar</button>
+   <button type="button" class="btn" id="ab-dl">Baixar e atualizar</button>
+  </div>
  </div>
 </dialog>
 <div class="overlay" id="over" hidden><div><h2 id="ovt">Atualizando…</h2><p id="ovp">A versão nova foi baixada. O app vai fechar e abrir de novo sozinho em alguns segundos. Seus dados continuam salvos.</p></div></div>
@@ -534,26 +544,47 @@ $('file').onchange=async()=>{
 };
 
 /* ---------- version and updates ---------- */
-let vinfo=null;
-function showVer(v,erro){
+let vinfo=null,dismissed=null;
+function cleanNotes(t){return String(t||'').replace(/\*\*/g,'').split('\n').filter(l=>!/^(Baixe o|Na primeira vez)/.test(l.trim())).join('\n').trim()}
+function showVer(v,erro,fromCheck){
  vinfo=v;$('ver').textContent=v.versao;
- if(v.nova){
-  $('updmsg').textContent='Nova versão '+v.nova.versao+' disponível (você está na '+v.versao+').';
-  $('upd-go').textContent=v.pode_atualizar?'Atualizar agora':'Baixar';$('upd').hidden=false;
-  $('vermsg').textContent='Versão '+v.nova.versao+' disponível.';
- }else{$('upd').hidden=true;$('vermsg').textContent=erro?'Não consegui verificar: '+erro:'Você está na versão mais nova. Seus dados ficam só neste computador.'}
+ const nova=v.nova;
+ $('upd').hidden=!nova||dismissed===nova.versao;
+ if(nova){
+  $('updmsg').textContent='Nova versão '+nova.versao+' disponível (você está na '+v.versao+').';
+  $('upd-go').textContent=v.pode_atualizar?'Atualizar agora':'Baixar';
+ }
+ if(fromCheck&&nova){
+  $('ab-newt').textContent='Versão '+nova.versao+' disponível';
+  $('ab-notes').textContent=cleanNotes(nova.notas)||'Você está na '+v.versao+'.';
+  $('ab-dl').textContent=v.pode_atualizar?'Baixar e atualizar':'Abrir a página de download';
+  $('ab-new').hidden=false;$('ab-acts').hidden=true;$('vermsg').textContent='Encontrei uma versão nova. Quer baixar agora?';
+ }else if(!nova){
+  $('vermsg').textContent=erro?'Não consegui verificar: '+erro:'Você está na versão mais nova. Seus dados ficam só neste computador.';
+ }
 }
 async function versao(){try{showVer(await api('GET','/api/versao'))}catch{}}
-$('t-about').onclick=()=>$('about').showModal();
+function resetAbout(){$('ab-new').hidden=true;$('ab-acts').hidden=false;$('ab-check').disabled=false;$('ab-check').textContent='Procurar atualização'}
+$('t-about').onclick=()=>{resetAbout();$('about').showModal()};
 $('ab-close').onclick=()=>$('about').close();
-$('ab-check').onclick=async()=>{$('vermsg').textContent='Procurando…';try{const v=await api('POST','/api/verificar-atualizacao');showVer(v,v.erro)}catch(e){$('vermsg').textContent='Não consegui verificar: '+e.message}};
-$('upd-go').onclick=async()=>{
+$('ab-cancel').onclick=()=>{resetAbout();$('vermsg').textContent='Tudo bem. Você pode atualizar depois por aqui.'};
+$('ab-check').onclick=async()=>{
+ $('ab-check').disabled=true;$('ab-check').textContent='Procurando…';$('vermsg').textContent='Procurando versão nova…';
+ try{const v=await api('POST','/api/verificar-atualizacao');showVer(v,v.erro,true)}
+ catch(e){$('vermsg').textContent='Não consegui verificar: '+e.message}
+ $('ab-check').disabled=false;$('ab-check').textContent='Procurar atualização';
+};
+$('upd-no').onclick=()=>{dismissed=vinfo?.nova?.versao;$('upd').hidden=true};
+async function doUpdate(){
  if(!vinfo?.nova)return;
  if(!vinfo.pode_atualizar){location.href='https://github.com/'+vinfo.repo+'/releases/latest';return}
- $('over').hidden=false;$('ovt').textContent='Baixando a atualização…';
+ if($('about').open)$('about').close();
+ $('over').hidden=false;$('ovt').textContent='Baixando a versão '+vinfo.nova.versao+'…';$('ovp').textContent='Isso leva alguns segundos. Depois o app fecha e abre de novo sozinho. Seus dados continuam salvos.';
  try{await api('POST','/api/atualizar');$('ovt').textContent='Atualizando…'}
  catch(e){$('ovt').textContent='Não consegui atualizar';$('ovp').textContent=e.message+'. Feche esta mensagem recarregando o app (F5) ou baixe a versão nova no GitHub.'}
-};
+}
+$('upd-go').onclick=doUpdate;
+$('ab-dl').onclick=doUpdate;
 boot();
 }
 </script>
