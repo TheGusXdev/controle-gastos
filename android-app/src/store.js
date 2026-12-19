@@ -197,7 +197,33 @@ export function cleanConfig(c) {
   for (const [k, d] of [['fix', 50], ['var', 30], ['res', 20]]) padrao[k] = pct(k in pad ? pad[k] : d);
   const outCores = {};
   for (const k of COLOR_KEYS) if (HEX.test(str(cores[k]))) outCores[k] = cores[k];
-  return { ...extra(c, ['cores', 'padrao', 'regras', 'recorrentes']), cores: outCores, padrao, regras, recorrentes: cleanRecorrentes(c.recorrentes) };
+  return { ...extra(c, ['cores', 'padrao', 'regras', 'recorrentes', 'atrasadas']), cores: outCores, padrao, regras, recorrentes: cleanRecorrentes(c.recorrentes), atrasadas: cleanAtrasadas(c.atrasadas) };
+}
+
+/** Dívidas atrasadas (ex.: negativadas no Serasa) com as propostas de pagamento. */
+export function cleanAtrasadas(v) {
+  const out = [], seen = new Set();
+  for (const a of Array.isArray(v) ? v : []) {
+    if (!isObj(a)) continue;
+    let aid = str(a.id);
+    if (!ID.test(aid) || seen.has(aid)) aid = newId('a');
+    seen.add(aid);
+    const row = { ...extra(a, ['id', 'credor', 'original', 'status', 'avista', 'n', 'parcela', 'entrada', 'obs']), id: aid, credor: str(a.credor).trim().slice(0, 60) || 'Dívida', original: Math.max(0, num(a.original)), status: ['aberta', 'acordo', 'quitada'].includes(a.status) ? a.status : 'aberta' };
+    const avista = Math.max(0, num(a.avista));
+    if (avista) row.avista = avista;
+    let n = int(a.n || 0);
+    n = Number.isFinite(n) ? Math.max(0, Math.min(120, n)) : 0;
+    const parcela = Math.max(0, num(a.parcela));
+    if (n && parcela) {
+      row.n = n; row.parcela = parcela;
+      const entrada = Math.max(0, num(a.entrada));
+      if (entrada) row.entrada = entrada;
+    }
+    const obs = str(a.obs).trim().slice(0, 120);
+    if (obs) row.obs = obs;
+    out.push(row);
+  }
+  return out.slice(0, 100);
 }
 
 /** Limpa um data.json inteiro (deste aparelho, da nuvem ou de um backup). */

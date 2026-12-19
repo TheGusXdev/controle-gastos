@@ -263,7 +263,41 @@ def clean_config(c: dict) -> dict:
     pad = c.get("padrao") if isinstance(c.get("padrao"), dict) else {}
     padrao = {k: max(0.0, min(100.0, _num(pad.get(k, d)))) for k, d in (("fix", 50), ("var", 30), ("res", 20))}
     return {"cores": {k: cores[k] for k in COLOR_KEYS if _HEX.match(str(cores.get(k) or ""))},
-            "padrao": padrao, "regras": regras, "recorrentes": clean_recorrentes(c.get("recorrentes"))}
+            "padrao": padrao, "regras": regras, "recorrentes": clean_recorrentes(c.get("recorrentes")),
+            "atrasadas": clean_atrasadas(c.get("atrasadas"))}
+
+
+def clean_atrasadas(v) -> list:
+    """Dívidas atrasadas (ex.: negativadas no Serasa) com as propostas de pagamento."""
+    out, seen = [], set()
+    for a in v if isinstance(v, list) else []:
+        if not isinstance(a, dict):
+            continue
+        aid = str(a.get("id") or "")
+        if not _ID.match(aid) or aid in seen:
+            aid = new_id("a")
+        seen.add(aid)
+        row = {"id": aid, "credor": str(a.get("credor") or "").strip()[:60] or "Dívida",
+               "original": max(0.0, _num(a.get("original"))),
+               "status": a.get("status") if a.get("status") in ("aberta", "acordo", "quitada") else "aberta"}
+        avista = max(0.0, _num(a.get("avista")))
+        if avista:
+            row["avista"] = avista  # proposta para pagar de uma vez
+        try:
+            n = max(0, min(120, int(a.get("n") or 0)))
+        except (TypeError, ValueError):
+            n = 0
+        parcela = max(0.0, _num(a.get("parcela")))
+        if n and parcela:
+            row["n"], row["parcela"] = n, parcela  # proposta parcelada
+            entrada = max(0.0, _num(a.get("entrada")))
+            if entrada:
+                row["entrada"] = entrada
+        obs = str(a.get("obs") or "").strip()[:120]
+        if obs:
+            row["obs"] = obs
+        out.append(row)
+    return out[:100]
 
 
 def valid_id(pid: str) -> bool:
