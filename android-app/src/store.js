@@ -197,7 +197,39 @@ export function cleanConfig(c) {
   for (const [k, d] of [['fix', 50], ['var', 30], ['res', 20]]) padrao[k] = pct(k in pad ? pad[k] : d);
   const outCores = {};
   for (const k of COLOR_KEYS) if (HEX.test(str(cores[k]))) outCores[k] = cores[k];
-  return { ...extra(c, ['cores', 'padrao', 'regras', 'recorrentes', 'atrasadas']), cores: outCores, padrao, regras, recorrentes: cleanRecorrentes(c.recorrentes), atrasadas: cleanAtrasadas(c.atrasadas) };
+  return { ...extra(c, ['cores', 'padrao', 'regras', 'recorrentes', 'atrasadas', 'salario', 'decimo', 'ferias']), cores: outCores, padrao, regras, recorrentes: cleanRecorrentes(c.recorrentes), atrasadas: cleanAtrasadas(c.atrasadas), ...cleanRenda(c) };
+}
+
+const intOr = (v, d) => { const n = int(v); return Number.isFinite(n) ? n : d; };
+
+/** Salário (bruto ou líquido), 13º e férias, usados para calcular e lançar esses valores. */
+export function cleanRenda(c) {
+  const out = {};
+  const s = isObj(c.salario) ? c.salario : null;
+  if (s && ym(s.de)) {
+    const row = { modo: s.modo === 'liquido' ? 'liquido' : 'bruto', bruto: Math.max(0, num(s.bruto)), liquido: Math.max(0, num(s.liquido)), de: s.de };
+    row.dep = Math.max(0, Math.min(20, intOr(s.dep || 0, 0)));
+    const dia = day(s.dia);
+    if (dia) row.dia = dia;
+    if (row.bruto || row.liquido) out.salario = row;
+  }
+  const d = isObj(c.decimo) ? c.decimo : null;
+  if (d) {
+    out.decimo = { modo: d.modo === 'liquido' ? 'liquido' : 'calc', meses: Math.max(1, Math.min(12, intOr(d.meses || 12, 12))), l1: Math.max(0, num(d.l1)), l2: Math.max(0, num(d.l2)) };
+  }
+  const fer = [], seen = new Set();
+  for (const f of Array.isArray(c.ferias) ? c.ferias : []) {
+    if (!isObj(f) || !ym(f.ini)) continue;
+    let fid = str(f.id);
+    if (!ID.test(fid) || seen.has(fid)) fid = newId('f');
+    seen.add(fid);
+    const row = { id: fid, ini: f.ini, dias: Math.max(5, Math.min(30, intOr(f.dias || 30, 30))), vender: f.vender === true, modo: f.modo === 'liquido' ? 'liquido' : 'calc' };
+    const liq = Math.max(0, num(f.liquido));
+    if (liq) row.liquido = liq;
+    fer.push(row);
+  }
+  if (fer.length) out.ferias = fer.slice(0, 12);
+  return out;
 }
 
 /** Dívidas atrasadas (ex.: negativadas no Serasa) com as propostas de pagamento. */
