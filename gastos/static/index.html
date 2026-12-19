@@ -42,6 +42,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .track{position:relative;height:14px;border-radius:7px;background:rgba(255,255,255,.12);margin-top:6px;overflow:hidden}
 .fill{height:100%;border-radius:7px;background:var(--lime);transition:width .3s}
 .fill.over{background:var(--coral)}
+.fill.under{background:rgba(230,245,200,.55)}
+.fill.good{background:#7fd8a8}
+.meta .good{color:var(--ok);font-weight:600}
 .mark{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff;opacity:.8}
 @media(prefers-reduced-motion:reduce){.fill{transition:none}}
 main .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:20px}
@@ -170,7 +173,7 @@ dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-
  </div>
 </header>
 <main class="band"><div class="wrap" id="body"><p class="empty">Carregando seus dados…</p></div>
- <div class="wrap foot"><span id="status"></span><span>Regra 50/30/20: metade para o essencial, 30% para vontades e 20% para a reserva.</span></div>
+ <div class="wrap foot"><span id="status"></span><span>Regra 50/30/20: até 50% para o essencial, até 30% para vontades e pelo menos 20% para a reserva.</span></div>
 </main>
 
 <dialog id="dlg">
@@ -310,10 +313,13 @@ function render(){
  if(!loaded)return;
  if(view==='mes')renderMes();else if(view==='cx')renderCx();else renderHist();
 }
-function meter(label,val,goal,base){
+function meter(label,val,goal,base,min){
  const w=Math.min(100,base?val/base*100:0);const g=base?goal/base*100:0;
- return `<div class="m"><div class="row"><b>${label}</b><span>${brl.format(val)} de ${brl.format(goal)} · ${base?pct(val/base):'0%'} da receita</span></div>
- <div class="track"><div class="fill${val>goal+0.004?' over':''}" style="width:${w}%"></div><div class="mark" style="left:${g}%"></div></div></div>`;
+ // Despesas têm teto (passar é ruim); a reserva tem piso (passar é bom)
+ const cls=min?(val>=goal-0.004&&goal>0?' good':' under'):(val>goal+0.004?' over':'');
+ const word=min?'· mínimo':'de';
+ return `<div class="m"><div class="row"><b>${label}</b><span>${brl.format(val)} ${word} ${brl.format(goal)} · ${base?pct(val/base):'0%'} da receita</span></div>
+ <div class="track"><div class="fill${cls}" style="width:${w}%"></div><div class="mark" style="left:${g}%"></div></div></div>`;
 }
 function okBtn(i,pid){return `<button class="okb${i.ok?' done':''}" type="button" data-pid="${esc(pid)}" data-id="${esc(i.id)}" title="${i.ok?'Guardado em '+esc(i.okd||'')+'. Clique para desfazer':'Marcar como guardado de verdade'}">${i.ok?'✓ Guardado':'Guardei'}</button>`}
 function listHTML(title,sub,items,total,metaLine,key,extraRows=''){
@@ -357,12 +363,13 @@ function renderMes(){
    <div class="big">${brl.format(t.result)}</div>
    ${has?`<span class="tag${pos?'':' bad'}">${pos?'Resultado positivo: investir':'Resultado negativo: revisar'}</span>`:`<span class="tag">Nada lançado neste ${p.month?'mês':'período'} ainda</span>`}
    <div class="sub">Receita ${brl.format(t.rec)} · Saídas ${brl.format(t.out)}${(!p.month||has)?` · <button class="chip mini" type="button" id="editp">${p.month?'Limpar mês':'Renomear ou excluir'}</button>`:''}</div></div>
-  <div class="meters">${CATS.slice(1).map(c=>meter(c.n+' ('+pct(c.p)+')',t[c.k],t.rec*c.p,t.rec)).join('')}</div></div>`;
+  <div class="meters">${CATS.slice(1).map(c=>meter(c.n+(c.k==='res'?' (mínimo '+pct(c.p)+')':' (até '+pct(c.p)+')'),t[c.k],t.rec*c.p,t.rec,c.k==='res')).join('')}</div></div>`;
  const grid=`<div class="grid">${CATS.map(c=>{
   const items=p.items.filter(i=>i.c===c.k);
   let ml;
   if(!c.p)ml='Tudo o que entrou';
-  else{const g=t.rec*c.p,d=g-t[c.k];ml=`${esc(c.s)} · meta ${brl.format(g)} · `+(d>=0?`sobra ${brl.format(d)}`:`<span class="over">passou ${brl.format(-d)}</span>`)}
+  else if(c.k==='res'){const g=t.rec*c.p,d=g-t[c.k];ml=`${esc(c.s)} · mínimo ${brl.format(g)} · `+(d>0.004?`<span class="over">faltam ${brl.format(d)} para o mínimo</span>`:`<span class="good">mínimo atingido${d<-0.004?', '+brl.format(-d)+' a mais':''}</span>`)}
+  else{const g=t.rec*c.p,d=g-t[c.k];ml=`${esc(c.s)} · limite ${brl.format(g)} · `+(d>=0?`sobra ${brl.format(d)}`:`<span class="over">passou ${brl.format(-d)}</span>`)}
   if(c.k==='res'&&items.length){const ok=sum(items.filter(i=>i.ok));ml=`Planejado para guardar · já guardado ${brl.format(ok)} de ${brl.format(t.res)}<br>`+ml}
   return listHTML(c.n,c.s||'Ex.: Salário',items,t[c.k],ml,c.k)}).join('')}</div>`;
  $('body').innerHTML=`<div class="layout">${pickHTML(p,monthVal)}
@@ -396,21 +403,25 @@ function renderCx(){
   const list=it.filter(i=>i.c===c.k),tot=c.k==='in'?tin:sum(list);
   return listHTML(c.n,c.s,list,tot,c.k==='in'?`O que entrou na caixinha em ${esc(label(p))}`:`${esc(c.s)} tirados da caixinha em ${esc(label(p))}`,'cx-'+c.k,c.k==='in'?okRows:'')}).join('')}</div></div></div>`;
 }
+function addT(a,t){a.rec+=t.rec;a.fix+=t.fix;a.var+=t.var;a.res+=t.res;a.out+=t.out;a.result+=t.result;return a}
+const zero=()=>({rec:0,fix:0,var:0,res:0,out:0,result:0});
+function yearRows(y){const {ms,ex}=yearTabs(y);return [...ms,...ex].filter(p=>p.items.length).map(p=>({name:p.month?MES[p.month-1]:p.name,t:calc(p)}))}
 function renderHist(){
- const ys=years();if(!ys.includes(histY))histY=TY;
- const {ms,ex}=yearTabs(histY);
- const ps=[...ms.filter(p=>p.items.length),...ex.filter(p=>p.items.length)].map(p=>({p,t:calc(p)}));
- const tot=ps.reduce((a,{t})=>{a.rec+=t.rec;a.out+=t.out;a.res+=t.res;a.result+=t.result;return a},{rec:0,out:0,res:0,result:0});
- const max=Math.max(1,...ps.map(({t})=>Math.max(t.rec,t.out)));
- $('hd').innerHTML=`<div class="chips" role="tablist" aria-label="Ano">${ys.map(y=>`<button class="chip" type="button" data-hy="${y}" aria-current="${y===histY}">${y}</button>`).join('')}</div>
-  <div class="hero" style="grid-template-columns:minmax(0,1fr)"><div><div class="lbl">${histY}: somando ${ps.length} ${ps.length===1?'aba':'abas'} com lançamentos</div>
-  <div class="big">${brl.format(tot.result)}</div><span class="tag${tot.result<0?' bad':''}">de resultado no ano</span></div>
-  <div class="hfig"><div><span class="lbl">Receita total</span><b>${brl.format(tot.rec)}</b></div><div><span class="lbl">Saídas totais</span><b>${brl.format(tot.out)}</b></div><div><span class="lbl">Reservado</span><b>${brl.format(tot.res)}</b></div></div></div>`;
- $('body').innerHTML=ps.length?`<div class="keyrow"><span style="--c:#00463c">Despesa fixa</span><span style="--c:#5aa58f">Despesa variável</span><span style="--c:#b9dd86">Reserva</span></div>
- <div class="hist">${ps.map(({p,t})=>`<div class="hrow"><h3>${esc(p.month?MES[p.month-1]:p.name)}</h3>
+ const ys=years();if(histY!=='all'&&!ys.includes(histY))histY=TY;
+ const all=histY==='all';
+ const rows=all?ys.map(y=>({name:String(y),t:yearRows(y).reduce((a,r)=>addT(a,r.t),zero()),n:yearRows(y).length})).filter(r=>r.n):yearRows(histY);
+ const tot=rows.reduce((a,r)=>addT(a,r.t),zero());
+ const max=Math.max(1,...rows.map(({t})=>Math.max(t.rec,t.out)));
+ const n=all?rows.reduce((a,r)=>a+r.n,0):rows.length;
+ $('hd').innerHTML=`<div class="chips" role="tablist" aria-label="Ano"><button class="chip" type="button" data-hy="all" aria-current="${all}">Todos os anos</button>${ys.map(y=>`<button class="chip" type="button" data-hy="${y}" aria-current="${y===histY}">${y}</button>`).join('')}</div>
+  <div class="hero" style="grid-template-columns:minmax(0,1fr)"><div><div class="lbl">${all?'Todos os anos':histY}: somando ${n} ${n===1?'aba':'abas'} com lançamentos</div>
+  <div class="big">${brl.format(tot.result)}</div><span class="tag${tot.result<0?' bad':''}">de resultado ${all?'no total':'no ano'}</span></div>
+  <div class="hfig"><div><span class="lbl">Receita total</span><b>${brl.format(tot.rec)}</b></div><div><span class="lbl">Saídas totais</span><b>${brl.format(tot.out)}</b></div><div><span class="lbl">Reservado (planejado)</span><b>${brl.format(tot.res)}</b></div></div></div>`;
+ $('body').innerHTML=rows.length?`<div class="keyrow"><span style="--c:#00463c">Despesa fixa</span><span style="--c:#5aa58f">Despesa variável</span><span style="--c:#b9dd86">Reserva</span></div>
+ <div class="hist">${rows.map(({name,t})=>`<div class="hrow"><h3>${esc(name)}</h3>
   <div class="bars"><div class="stack" title="Receita ${brl.format(t.rec)}"><i class="c-fix" style="width:${t.fix/max*100}%"></i><i class="c-var" style="width:${t.var/max*100}%"></i><i class="c-res" style="width:${t.res/max*100}%"></i></div>
   <small>Receita ${brl.format(t.rec)} · fixa ${t.rec?pct(t.fix/t.rec):'–'} · variável ${t.rec?pct(t.var/t.rec):'–'} · reserva ${t.rec?pct(t.res/t.rec):'–'}</small></div>
-  <div class="res ${t.result<0?'neg':'pos'}">${brl.format(t.result)}</div></div>`).join('')}</div>`:`<p class="empty">Nada lançado em ${histY} ainda.</p>`;
+  <div class="res ${t.result<0?'neg':'pos'}">${brl.format(t.result)}</div></div>`).join('')}</div>`:`<p class="empty">Nada lançado ${all?'':'em '+histY+' '}ainda.</p>`;
 }
 
 /* ---------- editing ---------- */
@@ -445,7 +456,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.v&&b.closest('nav'))return setView(b.dataset.v);
  if(b.dataset.p){cur=b.dataset.p;pickOpen=false;render();snap();if(!wide())scrollTo({top:0});return}
- if(b.dataset.hy){histY=+b.dataset.hy;render();return}
+ if(b.dataset.hy){histY=b.dataset.hy==='all'?'all':+b.dataset.hy;render();return}
  if(b.dataset.newy)return openDlg(null,+b.dataset.newy);
  if(b.id==='addyear'){anos=[...new Set([...anos,...years(),years().slice(-1)[0]+1])].sort();save('anos',{anos});openYears.add(anos.slice(-1)[0]);render();return}
  if(b.id==='editp'){const p=get(cur);if(p.month)return clearMonth(p);return openDlg(p)}
