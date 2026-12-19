@@ -1370,6 +1370,15 @@ async function boot(){
  try{const st=JSON.parse(localStorage.getItem('gastos-view')||'{}');if(st.view)view=st.view;if(st.cur)cur=st.cur}catch{}
  try{fromServer(await api('GET','/api/dados'));status('Tudo salvo')}
  catch(e){status('Não consegui ler os dados: '+e.message)}
+ // Com a sincronização ligada, traz primeiro o que o outro aparelho mudou (até 8 s),
+ // para as contas recorrentes e a caixa padrão não serem criadas em cima de dados velhos
+ try{syst=await api('GET','/api/sync')}catch{}
+ if(syst?.conectado){
+  status('Sincronizando…');
+  await Promise.race([syncNow(),new Promise(r=>setTimeout(r,8000))]);
+  if(pendingRemote&&!syncing){pendingRemote=false;try{fromServer(await api('GET','/api/dados'))}catch{}}
+  status('Tudo salvo');
+ }
  if(!get(cur))cur=mid(TY,TM);
  const h={'#meses':'mes','#caixinha':'cx','#metas':'meta','#categorias':'cat','#planejamento':'plan','#historico':'hist','#config':'cfg'}[location.hash];if(h)view=h;
  if(!['mes','cx','meta','cat','plan','hist','cfg'].includes(view))view='mes';
@@ -1378,8 +1387,7 @@ async function boot(){
  loaded=true;render();
  if(!Object.keys(periods).length&&!cx.items.length)status(PLAT==='android'?'Dica: em Configurações › Sincronizar com o PC você traz os dados que já estão no computador.':'Dica: em Configurações › Importar planilha você traz os dados da sua planilha de gastos.');
  versao();
- try{syst=await api('GET','/api/sync');showSync()}catch{}
- syncNow();
+ showSync();
 }
 let wasWide=wide();addEventListener('resize',()=>{if(wide()!==wasWide){wasWide=wide();render()}});
 
@@ -1440,7 +1448,7 @@ function syncSoon(){if(!syst?.conectado)return;clearTimeout(syncT);syncT=setTime
 async function applyRemote(){
  // Só troca a tela quando você não está digitando nem com uma janela aberta
  const a=document.activeElement;
- if(!pendingRemote||busy()||document.querySelector('dialog[open]')||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))return;
+ if(!loaded||!pendingRemote||busy()||document.querySelector('dialog[open]')||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))return;
  pendingRemote=false;
  try{fromServer(await api('GET','/api/dados'));if(!get(cur))cur=mid(TY,TM);render();status('Dados do '+OTHER+' recebidos')}catch{}
 }
