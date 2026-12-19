@@ -105,6 +105,67 @@ def clean_caixinha(c: dict) -> dict:
     return {"meta": max(0.0, _num(c.get("meta"))), "items": items}
 
 
+_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+_YM = re.compile(r"^(20\d{2})-(0[1-9]|1[0-2])$")
+COLOR_KEYS = ("rec", "fix", "var", "res")
+
+
+def _ym(v):
+    v = str(v or "")
+    return v if _YM.match(v) else None
+
+
+def clean_category(c: dict) -> dict:
+    """Categoria tipo "Cartão de crédito": compras parceladas que somam nos meses."""
+    compras, seen = [], set()
+    for i in c.get("compras") if isinstance(c.get("compras"), list) else []:
+        if not isinstance(i, dict) or not _ym(i.get("start")):
+            continue
+        iid = str(i.get("id") or "")
+        if not _ID.match(iid) or iid in seen:
+            iid = new_id()
+        seen.add(iid)
+        try:
+            n = max(1, min(120, int(i.get("n") or 1)))
+        except (TypeError, ValueError):
+            n = 1
+        compras.append({"id": iid, "d": str(i.get("d") or "").strip()[:60], "v": max(0.0, _num(i.get("v"))),
+                        "n": n, "start": i["start"], "tipo": "var" if i.get("tipo") == "var" else "fix"})
+    color = str(c.get("color") or "")
+    return {"name": str(c.get("name") or "Categoria").strip()[:40] or "Categoria",
+            "color": color if _HEX.match(color) else "#7a5af8",
+            "ord": _num(c.get("ord")), "compras": compras}
+
+
+def clean_config(c: dict) -> dict:
+    cores = c.get("cores") if isinstance(c.get("cores"), dict) else {}
+    regras = []
+    for r in c.get("regras") if isinstance(c.get("regras"), list) else []:
+        if not isinstance(r, dict) or r.get("tipo") not in ("desde", "mes", "intervalo", "aba"):
+            continue
+        pcts = {k: max(0.0, min(100.0, _num(r.get(k)))) for k in ("fix", "var", "res")}
+        rule = {"id": str(r.get("id")) if _ID.match(str(r.get("id") or "")) else new_id(), "tipo": r["tipo"], **pcts}
+        if r["tipo"] == "aba":
+            if not valid_id(str(r.get("aba") or "")):
+                continue
+            rule["aba"] = str(r["aba"])
+        else:
+            de = _ym(r.get("de"))
+            if not de:
+                continue
+            rule["de"] = de
+            if r["tipo"] == "intervalo":
+                ate = _ym(r.get("ate"))
+                if not ate or ate < de:
+                    continue
+                rule["ate"] = ate
+        regras.append(rule)
+    pad = c.get("padrao") if isinstance(c.get("padrao"), dict) else {}
+    padrao = {k: max(0.0, min(100.0, _num(pad.get(k, d)))) for k, d in (("fix", 50), ("var", 30), ("res", 20))}
+    return {"cores": {k: cores[k] for k in COLOR_KEYS if _HEX.match(str(cores.get(k) or ""))},
+            "padrao": padrao, "regras": regras}
+
+
 def valid_id(pid: str) -> bool:
     return bool(_ID.match(pid or ""))
 
@@ -131,6 +192,9 @@ class Store:
             "periodos": {k: clean_period(v, k) for k, v in periods.items()},
             "caixinha": clean_caixinha(raw.get("caixinha") if isinstance(raw.get("caixinha"), dict) else {}),
             "anos": clean_years(raw.get("anos")),
+            "categorias": {k: clean_category(v) for k, v in (raw.get("categorias") or {}).items()
+                           if valid_id(k) and isinstance(v, dict)} if isinstance(raw.get("categorias"), dict) else {},
+            "config": clean_config(raw.get("config") if isinstance(raw.get("config"), dict) else {}),
         }
 
     def _write(self) -> None:
@@ -169,6 +233,27 @@ class Store:
         c = clean_caixinha(body)
         with self.lock:
             self.data["caixinha"] = c
+            self._write()
+        return c
+
+    def put_category(self, cid: str, body: dict) -> dict:
+        if not valid_id(cid):
+            raise ValueError("id inválido")
+        c = clean_category(body)
+        with self.lock:
+            self.data["categorias"][cid] = c
+            self._write()
+        return c
+
+    def delete_category(self, cid: str) -> None:
+        with self.lock:
+            if self.data["categorias"].pop(cid, None) is not None:
+                self._write()
+
+    def put_config(self, body: dict) -> dict:
+        c = clean_config(body)
+        with self.lock:
+            self.data["config"] = c
             self._write()
         return c
 

@@ -65,6 +65,25 @@ def excluir_periodo(pid: str):
     return {"ok": True}
 
 
+@app.put("/api/categorias/{cid}")
+def salvar_categoria(cid: str, body: dict):
+    try:
+        return store.put_category(cid, body)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/categorias/{cid}")
+def excluir_categoria(cid: str):
+    store.delete_category(cid)
+    return {"ok": True}
+
+
+@app.put("/api/config")
+def salvar_config(body: dict):
+    return store.put_config(body)
+
+
 @app.put("/api/anos")
 def salvar_anos(body: dict):
     return {"anos": store.put_years(body.get("anos"))}

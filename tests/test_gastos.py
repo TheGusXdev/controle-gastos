@@ -207,3 +207,28 @@ def test_reserve_approval_and_caixinha_months(tmp_path):
 def test_restart_env_is_clean():
     env = updater.clean_env({"PATH": "x", "_PYI_APPLICATION_HOME_DIR": "C:/Temp/_MEI1", "_PYI_PARENT_PROCESS_LEVEL": "1", "_MEIPASS2": "y"})
     assert env == {"PATH": "x", "PYINSTALLER_RESET_ENVIRONMENT": "1"}
+
+
+def test_categories_and_config(tmp_path):
+    s = Store(tmp_path)
+    s.put_category("c-cartao", {"name": "Cartão de crédito", "color": "#ff00aa", "compras": [
+        {"id": "a", "d": "Celular", "v": 1200, "n": 4, "start": "2027-01", "tipo": "fix"},
+        {"id": "b", "d": "Jantar", "v": 80, "n": 0, "start": "2027-02", "tipo": "var"},
+        {"id": "c", "d": "sem mês", "v": 10, "start": "jan"},
+    ]})
+    s.put_config({"cores": {"fix": "#123456", "rec": "vermelho"}, "regras": [
+        {"id": "r1", "tipo": "desde", "de": "2027-03", "fix": 60, "var": 20, "res": 20},
+        {"id": "r2", "tipo": "mes", "de": "2027-05", "fix": 30, "var": 30, "res": 40},
+        {"id": "r3", "tipo": "intervalo", "de": "2027-06", "ate": "2027-01", "fix": 1, "var": 1, "res": 1},
+        {"id": "r4", "tipo": "aba", "aba": "p-ferias", "fix": 40, "var": 40, "res": 20},
+    ]})
+    snap = Store(tmp_path).snapshot()
+    cat = snap["categorias"]["c-cartao"]
+    assert cat["color"] == "#ff00aa" and [c["id"] for c in cat["compras"]] == ["a", "b"]
+    assert cat["compras"][1]["n"] == 1 and cat["compras"][1]["tipo"] == "var"
+    cfg = snap["config"]
+    assert cfg["cores"] == {"fix": "#123456"}
+    assert cfg["padrao"] == {"fix": 50, "var": 30, "res": 20}
+    assert [r["id"] for r in cfg["regras"]] == ["r1", "r2", "r4"]
+    s.delete_category("c-cartao")
+    assert Store(tmp_path).snapshot()["categorias"] == {}
