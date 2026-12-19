@@ -234,3 +234,47 @@ def test_categories_and_config(tmp_path):
     assert [r["id"] for r in cfg["regras"]] == ["r1", "r2", "r4"]
     s.delete_category("c-cartao")
     assert Store(tmp_path).snapshot()["categorias"] == {}
+
+
+def test_planning_fields(tmp_path):
+    s = Store(tmp_path)
+    s.put_caixinha({"meta": 0, "items": [
+        {"id": "i1", "c": "in", "d": "Aporte", "v": 500, "p": "m-2026-12", "cx": "xviagem"},
+        {"id": "i2", "c": "in", "d": "Outro", "v": 100, "p": "m-2026-12", "cx": "ruim id!"},
+    ], "caixas": [
+        {"id": "xemerg", "name": "Reserva de emergência", "meses": 6, "alvo": 999, "onde": "Nubank"},
+        {"id": "xviagem", "name": "Viagem", "alvo": 5000, "prazo": "2027-07", "cor": "#123abc"},
+        {"id": "xviagem", "name": "Duplicada", "prazo": "julho"},
+        "lixo",
+    ]})
+    s.put_period("m-2027-01", {"items": [
+        {"id": "a", "c": "fix", "d": "Luz", "v": 200, "dia": 10, "pago": True, "rid": "rluz"},
+        {"id": "b", "c": "rec", "d": "Salário", "v": 5000, "dia": 5},
+        {"id": "c", "c": "var", "d": "x", "v": 1, "dia": 40, "pago": "sim"},
+    ], "skip": ["rnet", "rnet", "bad id!"]})
+    s.put_category("c-mercado", {"name": "Mercado", "venc": 15, "teto": 800, "pagos": ["2027-01", "jan", "2027-01"],
+                                 "compras": [{"id": "e", "d": "Empréstimo", "v": 1000, "n": 10, "start": "2027-01", "juros": 2.5}]})
+    s.put_config({"recorrentes": [
+        {"id": "rluz", "d": "Luz", "v": 200, "k": "fix", "dia": 10, "de": "2027-01", "ate": "2026-12"},
+        {"id": "rsal", "d": "Salário", "v": 5000, "k": "rec", "de": "2027-01", "ate": "2027-12"},
+        {"id": "rbad", "d": "Sem mês", "v": 1, "de": "jan"},
+    ]})
+    snap = Store(tmp_path).snapshot()
+    cx = snap["caixinha"]
+    assert [b["id"] for b in cx["caixas"]] == ["xemerg", "xviagem", cx["caixas"][2]["id"]]
+    assert cx["caixas"][0]["meses"] == 6 and "alvo" not in cx["caixas"][0] and cx["caixas"][0]["onde"] == "Nubank"
+    assert cx["caixas"][1] == {"id": "xviagem", "name": "Viagem", "onde": "", "ord": 0, "alvo": 5000, "prazo": "2027-07", "cor": "#123abc"}
+    assert "prazo" not in cx["caixas"][2]
+    assert cx["items"][0]["cx"] == "xviagem" and "cx" not in cx["items"][1]
+    p = snap["periodos"]["m-2027-01"]
+    items = {i["id"]: i for i in p["items"]}
+    assert items["a"]["dia"] == 10 and items["a"]["pago"] is True and items["a"]["rid"] == "rluz"
+    assert "dia" not in items["b"] and "dia" not in items["c"] and "pago" not in items["c"]
+    assert p["skip"] == ["rnet"]
+    cat = snap["categorias"]["c-mercado"]
+    assert cat["venc"] == 15 and cat["teto"] == 800 and cat["pagos"] == ["2027-01"] and cat["compras"][0]["juros"] == 2.5
+    rec = snap["config"]["recorrentes"]
+    assert [r["id"] for r in rec] == ["rluz", "rsal"] and "ate" not in rec[0] and rec[1]["ate"] == "2027-12" and rec[1]["k"] == "rec"
+    # Importar uma planilha não apaga as caixas
+    s.merge_import({}, {"meta": 0, "items": []})
+    assert len(Store(tmp_path).snapshot()["caixinha"]["caixas"]) == 3

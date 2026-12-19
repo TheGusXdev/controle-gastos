@@ -48,8 +48,34 @@ def clean_items(items, cats: set) -> list:
             row["okd"] = str(i.get("okd") or "")[:10]
         if "p" in i and _ID.match(str(i.get("p") or "")):
             row["p"] = str(i["p"])  # em qual mês/aba o movimento da caixinha aconteceu
+        if _ID.match(str(i.get("cx") or "")):
+            row["cx"] = str(i["cx"])  # caixa escolhida para este movimento (sem ela: ordem das caixas)
+        if _ID.match(str(i.get("rid") or "")):
+            row["rid"] = str(i["rid"])  # veio de uma conta recorrente
+        dia = _day(i.get("dia"))
+        if dia and i["c"] in ("fix", "var"):
+            row["dia"] = dia  # dia do vencimento
+        if i.get("pago") is True:
+            row["pago"] = True
         out.append(row)
     return out
+
+
+def _day(v):
+    try:
+        d = int(v)
+    except (TypeError, ValueError):
+        return None
+    return d if 1 <= d <= 31 else None
+
+
+def _ids(v, limit: int = 300) -> list:
+    out = []
+    for x in v if isinstance(v, list) else []:
+        x = str(x or "")
+        if _ID.match(x) and x not in out:
+            out.append(x)
+    return out[:limit]
 
 
 def _year(v):
@@ -70,6 +96,9 @@ def clean_period(p: dict, pid: str = "") -> dict:
         "ord": _num(p.get("ord")),
         "items": clean_items(p.get("items"), PERIOD_CATS),
     }
+    skip = _ids(p.get("skip"))
+    if skip:
+        out["skip"] = skip  # contas recorrentes que você tirou deste mês
     if ym:
         from .periods import MONTHS
         out["name"] = MONTHS[ym[1] - 1]
@@ -102,7 +131,58 @@ def clean_caixinha(c: dict) -> dict:
     for i in items:
         # Movimentos antigos, de antes de a caixinha ter meses, ficam no mês atual
         i.setdefault("p", month_id(today.year, today.month))
-    return {"meta": max(0.0, _num(c.get("meta"))), "items": items}
+    return {"meta": max(0.0, _num(c.get("meta"))), "items": items, "caixas": clean_caixas(c.get("caixas"))}
+
+
+def clean_caixas(v) -> list:
+    """Caixas onde o dinheiro fica (reserva de emergência, viagem...), enchidas em ordem."""
+    out, seen = [], set()
+    for b in v if isinstance(v, list) else []:
+        if not isinstance(b, dict):
+            continue
+        bid = str(b.get("id") or "")
+        if not _ID.match(bid) or bid in seen:
+            bid = new_id("x")
+        seen.add(bid)
+        row = {"id": bid, "name": str(b.get("name") or "Caixa").strip()[:40] or "Caixa",
+               "onde": str(b.get("onde") or "").strip()[:60], "ord": _num(b.get("ord"))}
+        alvo = max(0.0, _num(b.get("alvo")))
+        try:
+            meses = max(0, min(60, int(b.get("meses") or 0)))
+        except (TypeError, ValueError):
+            meses = 0
+        if meses:
+            row["meses"] = meses  # meta = N meses do custo fixo
+        elif alvo:
+            row["alvo"] = alvo
+        if _ym(b.get("prazo")):
+            row["prazo"] = b["prazo"]
+        if _HEX.match(str(b.get("cor") or "")):
+            row["cor"] = b["cor"]
+        out.append(row)
+    return out[:50]
+
+
+def clean_recorrentes(v) -> list:
+    """Contas que se repetem todo mês e entram sozinhas nos meses."""
+    out, seen = [], set()
+    for r in v if isinstance(v, list) else []:
+        if not isinstance(r, dict) or not _ym(r.get("de")):
+            continue
+        rid = str(r.get("id") or "")
+        if not _ID.match(rid) or rid in seen:
+            rid = new_id("r")
+        seen.add(rid)
+        row = {"id": rid, "d": str(r.get("d") or "").strip()[:60] or "Conta", "v": max(0.0, _num(r.get("v"))),
+               "k": r.get("k") if r.get("k") in ("rec", "fix", "var") else "fix", "de": r["de"]}
+        dia = _day(r.get("dia"))
+        if dia:
+            row["dia"] = dia
+        ate = _ym(r.get("ate"))
+        if ate and ate >= row["de"]:
+            row["ate"] = ate
+        out.append(row)
+    return out[:200]
 
 
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -131,6 +211,9 @@ def clean_category(c: dict) -> dict:
             n = 1
         row = {"id": iid, "d": str(i.get("d") or "").strip()[:60], "v": max(0.0, _num(i.get("v"))),
                "n": n, "start": i["start"], "tipo": "var" if i.get("tipo") == "var" else "fix"}
+        juros = max(0.0, min(30.0, _num(i.get("juros"))))
+        if juros:
+            row["juros"] = juros  # % ao mês, para o plano de quitação
         pv = max(0.0, _num(i.get("pv")))
         if pv > 0:
             # Valor fixo da parcela (dívida lançada pelo valor da parcela, não pelo total)
@@ -138,9 +221,19 @@ def clean_category(c: dict) -> dict:
             row["v"] = round(pv * n, 2)
         compras.append(row)
     color = str(c.get("color") or "")
-    return {"name": str(c.get("name") or "Categoria").strip()[:40] or "Categoria",
-            "color": color if _HEX.match(color) else "#7a5af8",
-            "ord": _num(c.get("ord")), "compras": compras}
+    out = {"name": str(c.get("name") or "Categoria").strip()[:40] or "Categoria",
+           "color": color if _HEX.match(color) else "#7a5af8",
+           "ord": _num(c.get("ord")), "compras": compras}
+    venc = _day(c.get("venc"))
+    if venc:
+        out["venc"] = venc  # dia do vencimento da fatura/parcela
+    teto = max(0.0, _num(c.get("teto")))
+    if teto:
+        out["teto"] = teto  # limite por mês
+    pagos = sorted({x for x in (c.get("pagos") if isinstance(c.get("pagos"), list) else []) if _ym(x)})
+    if pagos:
+        out["pagos"] = pagos[-60:]  # meses em que a fatura já foi paga
+    return out
 
 
 def clean_config(c: dict) -> dict:
@@ -169,7 +262,7 @@ def clean_config(c: dict) -> dict:
     pad = c.get("padrao") if isinstance(c.get("padrao"), dict) else {}
     padrao = {k: max(0.0, min(100.0, _num(pad.get(k, d)))) for k, d in (("fix", 50), ("var", 30), ("res", 20))}
     return {"cores": {k: cores[k] for k in COLOR_KEYS if _HEX.match(str(cores.get(k) or ""))},
-            "padrao": padrao, "regras": regras}
+            "padrao": padrao, "regras": regras, "recorrentes": clean_recorrentes(c.get("recorrentes"))}
 
 
 def valid_id(pid: str) -> bool:
@@ -294,6 +387,8 @@ class Store:
                 if cur[pid]["month"] is None:
                     extras[(cur[pid]["year"], cur[pid]["name"].lower())] = pid
             if caixinha is not None:
-                self.data["caixinha"] = clean_caixinha(caixinha)
+                # A planilha não tem caixas: as que você já criou continuam
+                keep = self.data["caixinha"].get("caixas") or []
+                self.data["caixinha"] = clean_caixinha(dict(caixinha, caixas=caixinha.get("caixas") or keep))
             self._write()
         return {"adicionados": added, "substituidos": replaced, "caixinha": caixinha is not None}
