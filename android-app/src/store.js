@@ -197,7 +197,7 @@ export function cleanConfig(c) {
   for (const [k, d] of [['fix', 50], ['var', 30], ['res', 20]]) padrao[k] = pct(k in pad ? pad[k] : d);
   const outCores = {};
   for (const k of COLOR_KEYS) if (HEX.test(str(cores[k]))) outCores[k] = cores[k];
-  return { ...extra(c, ['cores', 'padrao', 'regras', 'recorrentes', 'atrasadas', 'salario', 'decimo', 'ferias', 'invest']), cores: outCores, padrao, regras, recorrentes: cleanRecorrentes(c.recorrentes), atrasadas: cleanAtrasadas(c.atrasadas), ...cleanRenda(c) };
+  return { ...extra(c, ['cores', 'padrao', 'regras', 'recorrentes', 'atrasadas', 'salario', 'decimo', 'ferias', 'invest', 'investimentos']), cores: outCores, padrao, regras, recorrentes: cleanRecorrentes(c.recorrentes), atrasadas: cleanAtrasadas(c.atrasadas), ...cleanRenda(c) };
 }
 
 const intOr = (v, d) => { const n = int(v); return Number.isFinite(n) ? n : d; };
@@ -223,12 +223,26 @@ export function cleanRenda(c) {
     let fid = str(f.id);
     if (!ID.test(fid) || seen.has(fid)) fid = newId('f');
     seen.add(fid);
-    const row = { id: fid, ini: f.ini, dias: Math.max(5, Math.min(30, intOr(f.dias || 30, 30))), vender: f.vender === true, modo: f.modo === 'liquido' ? 'liquido' : 'calc' };
+    const row = { id: fid, ini: f.ini, dias: Math.max(5, Math.min(30, intOr(f.dias || 30, 30))), vender: f.vender === true, d1: day(f.d1) || 1, modo: f.modo === 'liquido' ? 'liquido' : 'calc' };
     const liq = Math.max(0, num(f.liquido));
     if (liq) row.liquido = liq;
     fer.push(row);
   }
   if (fer.length) out.ferias = fer.slice(0, 12);
+  const invs = [], seenI = new Set();
+  for (const v of Array.isArray(c.investimentos) ? c.investimentos : []) {
+    if (!isObj(v) || !ym(v.de)) continue;
+    let vid = str(v.id);
+    if (!ID.test(vid) || seenI.has(vid)) vid = newId('i');
+    seenI.add(vid);
+    const modo = ['valor', 'pct'].includes(v.modo) ? v.modo : 'valor';
+    let val = Math.max(0, num(v.v));
+    if (modo === 'pct') val = Math.min(100, val);
+    const row = { id: vid, name: str(v.name).trim().slice(0, 40) || 'Investimento', modo, v: val, de: v.de, meses: Math.max(1, Math.min(120, intOr(v.meses || 12, 12))) };
+    if (ID.test(str(v.cx))) row.cx = str(v.cx); // caixa que recebe este investimento
+    invs.push(row);
+  }
+  if (invs.length) out.investimentos = invs.slice(0, 30);
   const inv = isObj(c.invest) ? c.invest : null;
   if (inv) {
     const modo = ['valor', 'pct'].includes(inv.modo) ? inv.modo : 'valor';
