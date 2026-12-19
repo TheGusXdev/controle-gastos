@@ -278,3 +278,16 @@ def test_planning_fields(tmp_path):
     # Importar uma planilha não apaga as caixas
     s.merge_import({}, {"meta": 0, "items": []})
     assert len(Store(tmp_path).snapshot()["caixinha"]["caixas"]) == 3
+
+
+def test_overdue_debts(tmp_path):
+    s = Store(tmp_path)
+    s.put_config({"atrasadas": [
+        {"id": "a1", "credor": "Banco X", "original": 3000, "avista": 900, "status": "aberta"},
+        {"id": "a2", "credor": "Loja", "original": 1200, "entrada": 100, "n": 10, "parcela": 80, "status": "acordo", "obs": "Feirão"},
+        {"id": "a3", "credor": "", "original": -5, "n": 5, "status": "outra"},
+    ]})
+    at = Store(tmp_path).snapshot()["config"]["atrasadas"]
+    assert at[0] == {"id": "a1", "credor": "Banco X", "original": 3000, "status": "aberta", "avista": 900}
+    assert at[1]["n"] == 10 and at[1]["parcela"] == 80 and at[1]["entrada"] == 100 and at[1]["obs"] == "Feirão"
+    assert at[2]["credor"] == "Dívida" and at[2]["original"] == 0 and at[2]["status"] == "aberta" and "n" not in at[2]

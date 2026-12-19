@@ -223,6 +223,8 @@ dialog.wide{max-width:min(94vw,640px);width:100%}
 .boxes{margin-bottom:24px}.boxes>.lh{align-items:center}.boxes>.lh h2{font-size:22px}
 .boxgrid,.goalgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
 .goalgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.ordn{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:11px;background:var(--line);font:700 13px Inter,sans-serif;margin-right:8px;vertical-align:2px}
+.card.box p{margin:4px 0 0;font-size:15px}
 .card.box,.card.gcard{border-top:5px solid var(--bc,var(--g));display:flex;flex-direction:column;gap:2px}
 .bh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .bh h3{font-size:18px}.bh small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
@@ -278,6 +280,9 @@ dialog.wide{max-width:min(94vw,640px);width:100%}
 .verdict{margin:10px 0 0;padding:10px 12px;border-radius:10px;font-weight:600}
 .verdict.ok{background:color-mix(in srgb,var(--ok) 14%,transparent)}.verdict.bad{background:color-mix(in srgb,var(--coral) 16%,transparent)}
 .fc{overflow-x:auto}
+.tips{margin:14px 0 0;padding-left:20px;font-size:14px;color:var(--mute);display:grid;gap:4px}
+.atr .tools{flex:none;justify-content:flex-end}.atr.quitada .rowb,.atr.acordo .rowb{opacity:.75}
+.reccard .it{grid-template-columns:minmax(0,1fr) 7.2em 8px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -289,7 +294,6 @@ dialog.wide{max-width:min(94vw,640px);width:100%}
    <nav aria-label="Seções">
     <button id="t-mes" data-v="mes">Meses</button>
     <button id="t-cx" data-v="cx">Caixinha</button>
-    <button id="t-meta" data-v="meta">Metas</button>
     <button id="t-cat" data-v="cat">Categorias</button>
     <button id="t-plan" data-v="plan">Planejamento</button>
     <button id="t-hist" data-v="hist">Histórico</button>
@@ -360,7 +364,6 @@ dialog.wide{max-width:min(94vw,640px);width:100%}
    <div><label for="d2-falta">Faltam (com a atual)</label><input id="d2-falta" type="number" min="1" max="120"></div>
    <div><label for="d2-pagas">Já paguei (opcional)</label><input id="d2-pagas" type="number" min="0" max="119" value="0"></div>
   </div>
-  <div class="two"><div><label for="d2-j">Juros ao mês (%)</label><input id="d2-j" inputmode="decimal" placeholder="Opcional, ex.: 2,5"></div><div class="hint">Os juros servem só para o plano de quitação, na aba Planejamento.</div></div>
   <p class="prev" id="d2-prev"></p>
   <div class="acts">
    <button type="button" class="btn danger" id="d2-del" hidden>Excluir dívida</button>
@@ -406,6 +409,26 @@ dialog.wide{max-width:min(94vw,640px);width:100%}
    <button type="button" class="btn danger" id="r-del" hidden>Excluir conta</button>
    <button type="button" class="btn ghost" id="r-cancel">Cancelar</button>
    <button type="submit" class="btn" id="r-ok">Criar</button>
+  </div>
+ </form>
+</dialog>
+<dialog id="adlg" class="wide">
+ <form method="dialog" id="aform">
+  <h2 id="a-title">Dívida atrasada</h2>
+  <div class="two"><div><label for="a-cred">Credor</label><input id="a-cred" maxlength="60" placeholder="Ex.: Banco, loja, operadora"></div>
+   <div><label for="a-orig">Valor da dívida hoje</label><input id="a-orig" inputmode="decimal" placeholder="Como aparece no Serasa"></div></div>
+  <h3 class="h3">Propostas do credor</h3>
+  <div class="two"><div><label for="a-av">À vista (opcional)</label><input id="a-av" inputmode="decimal" placeholder="0,00"></div><div class="hint">Preencha as propostas que você tiver. Sem nenhuma, o app considera o valor da dívida.</div></div>
+  <div class="three"><div><label for="a-ent">Entrada (opcional)</label><input id="a-ent" inputmode="decimal" placeholder="0,00"></div>
+   <div><label for="a-n">Parcelas</label><input id="a-n" type="number" min="1" max="120" placeholder="Ex.: 10"></div>
+   <div><label for="a-parc">Valor da parcela</label><input id="a-parc" inputmode="decimal" placeholder="0,00"></div></div>
+  <label for="a-obs">Observação (opcional)</label><input id="a-obs" maxlength="120" placeholder="Ex.: proposta válida até 31/01">
+  <div id="a-st-l" hidden><label for="a-st">Situação</label><select id="a-st"><option value="aberta">Em aberto</option><option value="acordo">Acordo fechado</option><option value="quitada">Quitada</option></select></div>
+  <p class="formmsg" id="a-msg"></p>
+  <div class="acts">
+   <button type="button" class="btn danger" id="a-del" hidden>Excluir</button>
+   <button type="button" class="btn ghost" id="a-cancel">Cancelar</button>
+   <button type="submit" class="btn" id="a-ok">Cadastrar</button>
   </div>
  </form>
 </dialog>
@@ -581,7 +604,7 @@ function applyColors(){
 function setView(v){view=v;for(const b of document.querySelectorAll('nav button[data-v]'))b.setAttribute('aria-current',b.dataset.v===v);render();snap();scrollTo({top:0})}
 function render(){
  if(!loaded)return;
- ({mes:renderMes,cx:renderCx,meta:renderMeta,cat:renderCat,plan:renderPlan,hist:renderHist,cfg:renderCfg}[view]||renderMes)();
+ ({mes:renderMes,cx:renderCx,meta:renderCx,cat:renderCat,plan:renderPlan,hist:renderHist,cfg:renderCfg}[view]||renderMes)();
  renderAlerts();
 }
 function meter(label,val,goal,base,min){
@@ -657,10 +680,10 @@ function renderMes(){
 }
 function renderCx(){
  const p=curPeriod();
- const T=cxTotals(),B=boxes(),fl=B.list.find(o=>o.now);
+ const T=cxTotals(),B=boxes(),gs=B.list.filter(o=>o.goal>0),gt=gs.reduce((a,o)=>a+Math.min(Math.max(o.saldo,0),o.goal),0),ga=gs.reduce((a,o)=>a+o.goal,0);
  $('hd').innerHTML=`<div class="hero"><div><div class="lbl">Em caixa de verdade</div><div class="big">${brl.format(T.real)}</div>
-  <span class="tag${T.real<0?' bad':''}">${fl?(fl.goal>0?`Enchendo agora: ${esc(fl.b.name)} (${pct(Math.max(0,fl.saldo/fl.goal))})`:`Enchendo agora: ${esc(fl.b.name)}`):B.list.length?'Todas as caixas estão cheias':'Crie uma caixa'}</span>
-  <div class="sub">${B.list.length} ${B.list.length===1?'caixa':'caixas'}${B.fc>0?` · custo fixo médio ${brl.format(B.fc)} por mês`:''}</div></div>
+  ${ga>0?`<span class="tag">${pct(gt/ga)} das metas</span>`:''}
+  <div class="sub">Você guarda em média ${brl.format(Math.max(0,pace()))} por mês${B.fc>0?` · custo fixo médio ${brl.format(B.fc)}`:''}</div></div>
   <div class="eq">
    <div><span>Em caixa</span><b>${brl.format(T.real)}</b></div>
    <div><span>+ Planejado para guardar</span><b>${brl.format(T.plan)}</b></div>
@@ -689,8 +712,9 @@ function renderCat(){
  const val=Object.assign(x=>{if(!x.month)return null;const c=catMonth(ymOf(x)),v=c.fix+c.var;return v>0?{cls:'neu',txt:num.format(v).replace(/,00$/,'')}:null},{year:()=>null});
  let content;
  if(!list.length)content=`<section class="card intro"><h2>Crie sua primeira categoria</h2><p>Por exemplo “Cartão de crédito”. Dentro dela você lança as compras, à vista ou parceladas, e marca se cada uma é essencial ou variável. Nas abas dos meses aparece só uma linha com o total do cartão, sem poluir.</p><button class="btn" type="button" id="newcat2">+ Nova categoria</button></section>`;
- else if(!isM)content=`<section class="card intro"><h2>Escolha um mês</h2><p>As compras das categorias entram nos meses do ano. Escolha um mês no menu para ver e lançar as parcelas.</p></section>`;
- else content=`<div class="grid">${list.map(c=>{
+ if(!list.length)content+=`<div class="grid" style="margin-top:20px">${recCard(ym)}</div>`;
+ else if(!isM)content=`<section class="card intro"><h2>Escolha um mês</h2><p>As compras das categorias entram nos meses do ano. Escolha um mês no menu para ver e lançar as parcelas.</p></section><div class="grid" style="margin-top:20px">${recCard(realYm)}</div>`;
+ else content=`<div class="grid">${recCard(ym)}${list.map(c=>{
   const e=cm.by[c.id]||{fix:0,var:0,list:[]},fg=fgFor(c.color);
   const rows=e.list.map(l=>`<div class="it inst" data-cid="${esc(c.id)}" data-id="${esc(l.x.id)}"><button class="d rowb" type="button" data-editdebt="${esc(l.x.id)}" data-cid="${esc(c.id)}" title="Editar">${esc(l.x.d||'Compra')}<small>${l.x.n>1?`Parcela ${l.k} de ${l.x.n} · faltam ${l.x.n-l.k} depois desta · `:'À vista · '}${l.x.tipo==='var'?'Variável':'Essencial'}</small></button><span class="v">${num.format(l.v)}</span><button class="x" type="button" aria-label="Excluir ${esc(l.x.d||'compra')}" title="Excluir a compra (todas as parcelas)">×</button></div>`).join('');
   const all=[...c.compras].sort((a,b)=>a.start<b.start?1:-1);
@@ -789,7 +813,7 @@ document.addEventListener('submit',e=>{
  }
  if(f.id==='simf'){e.preventDefault();const v=parse($('sm-v').value),n=Math.max(1,Math.min(48,parseInt($('sm-n').value)||1)),st=$('sm-s').value;
   if(isNaN(v)||v<=0)return $('sm-v').focus();if(!/^\d{4}-\d{2}$/.test(st))return $('sm-s').focus();simState={v,n,start:st<realYm?realYm:st};render();return}
- if(f.id==='payf'){e.preventDefault();const v=parse($('pay-x').value);extraPay=isNaN(v)?0:Math.max(0,v);render();return}
+ if(f.id==='atrf'){e.preventDefault();const v=parse($('at-b').value),c=parse($('at-c').value);atrB=isNaN(v)?null:Math.max(0,v);atrC=isNaN(c)?0:Math.max(0,c);render();return}
  if(!f.classList.contains('add'))return;e.preventDefault();
  const d=f.querySelector('.d').value.trim(),v=parse(f.querySelector('.v').value);
  if(isNaN(v)||(!d&&!v)){f.querySelector('.v').focus();return}
@@ -833,11 +857,13 @@ document.addEventListener('click',e=>{
  if(b.dataset.editdebt){const c=cats[b.dataset.cid];return openDebt(c?.id,c?.compras.find(x=>x.id===b.dataset.editdebt))}
  if(b.id==='newcat'||b.id==='newcat2')return openCat(null);
  if(b.id==='newbox')return openBox(null);
- if(b.id==='newgoal')return openBox(null,true);
  if(b.dataset.editbox)return openBox(cx.caixas.find(x=>x.id===b.dataset.editbox));
  if(b.dataset.boxup)return moveBox(b.dataset.boxup,-1);
  if(b.dataset.boxdn)return moveBox(b.dataset.boxdn,1);
  if(b.id==='newrec')return openRec(null);
+ if(b.id==='newatr')return openAtr(null);
+ if(b.dataset.editatr)return openAtr(atr().find(a=>a.id===b.dataset.editatr));
+ if(b.dataset.atrpay){const a=atr().find(x=>x.id===b.dataset.id);if(a)closeAtr(a,b.dataset.atrpay);return}
  if(b.dataset.editrec)return openRec((config.recorrentes||[]).find(r=>r.id===b.dataset.editrec));
  if(b.dataset.pay){togglePaid(b.dataset.pay,b.dataset.pid,b.dataset.id,b.dataset.ym);render();return}
  if(b.id==='al-no'){alertsOff=true;renderAlerts();return}
@@ -949,7 +975,7 @@ function openDebt(cid,x){
  debt={cid,x};
  $('d2-title').textContent=x?'Editar dívida':'Lançar dívida';$('d2-ok').textContent=x?'Salvar':'Lançar';$('d2-del').hidden=!x;
  $('d2-cat').innerHTML=sortedCats().map(c=>`<option value="${esc(c.id)}"${c.id===cid?' selected':''}>${esc(c.name)}</option>`).join('');
- $('d2-d').value=x?x.d:'';$('d2-j').value=x?.juros?num.format(x.juros):'';
+ $('d2-d').value=x?x.d:''
  document.querySelector(`input[name=d2-tipo][value=${x&&x.tipo==='var'?'var':'fix'}]`).checked=true;
  const ref=viewYm();
  if(x&&x.pv>0){
@@ -998,9 +1024,8 @@ $('dform2').addEventListener('submit',e=>{
  const r=debtValues();if(r.err){debtPreview();return}
  const c=cats[$('d2-cat').value];if(!c)return;
  const body={d:$('d2-d').value.trim(),v:r.v,n:r.n,start:r.start,tipo:r.tipo};if(r.pv)body.pv=r.pv;
- const j=parse($('d2-j').value);if(!isNaN(j)&&j>0)body.juros=Math.min(30,j);
  const old=debt.x?cats[debt.cid]:null;
- if(debt.x){Object.assign(debt.x,body);if(!r.pv)delete debt.x.pv;if(!body.juros)delete debt.x.juros;
+ if(debt.x){Object.assign(debt.x,body);if(!r.pv)delete debt.x.pv;
   if(old!==c){old.compras=old.compras.filter(x=>x!==debt.x);c.compras.push(debt.x);saveCat(old)}}
  else c.compras.push({id:uid(),...body});
  saveCat(c);$('ddlg').close();
@@ -1067,28 +1092,39 @@ function ensureBoxes(){
  cx.caixas.push(b);saveCx();
 }
 function bar(f,cls=''){return `<div class="pbar${cls}" role="presentation"><i style="width:${Math.max(0,Math.min(100,f*100))}%"></i></div>`}
-function boxCard(o,i,n){
- const b=o.b,f=o.goal>0?o.saldo/o.goal:0;
- const st=o.full?'<span class="pill ok">✓ Cheia</span>':o.now?'<span class="pill now">● Enchendo agora</span>':'<span class="pill">Na fila</span>';
- const goalTxt=o.goal>0?`${brl.format(o.saldo)} de ${brl.format(o.goal)}${b.meses?` · ${b.meses} meses de custo fixo`:''}`:`${brl.format(o.saldo)} · sem meta, recebe o que sobrar`;
+function goalLines(o,cum,pc){
+ const b=o.b,falta=o.goal>0?Math.max(0,o.goal-o.saldo):0,l=[];
+ if(o.goal<=0)return ['Sem meta: recebe o que sobrar depois das outras caixas.'];
+ if(o.full)return ['<span class="good">✓ Meta atingida.</span> O que você guardar agora vai para a próxima caixa.'];
+ l.push(`Faltam <b>${brl.format(falta)}</b>.`);
+ const eta=pc>0?addYm(realYm,Math.ceil(cum/pc)):null;
+ if(b.prazo){
+  const ms=Math.max(1,diffYm(realYm,b.prazo)+1),need=r2(cum/ms);
+  l.push(`Prazo ${ymLabel(b.prazo)}: guarde ${brl.format(need)} por mês${cum>falta+0.004?' (contando as caixas que enchem antes)':''}.`);
+  if(eta)l.push(eta<=b.prazo?`<span class="good">✓ No seu ritmo fica pronta em ${ymLabel(eta)}.</span>`:`<span class="over">⚠ No seu ritmo só fica pronta em ${ymLabel(eta)}.</span>`);
+ }else if(eta)l.push(`No seu ritmo fica pronta em ${ymLabel(eta)}.`);
+ return l;
+}
+function boxCard(o,i,n,cum,pc){
+ const b=o.b;
  return `<section class="card box"${b.cor?` style="--bc:${esc(b.cor)}"`:''}>
-  <div class="bh"><div><h3>${esc(b.name)}</h3><small>${b.onde?'Guardado em '+esc(b.onde):'Onde está guardado? Clique em Editar'}</small></div>${st}</div>
-  <div class="bv">${brl.format(o.saldo)}</div>${o.goal>0?bar(f):''}
-  <div class="meta">${goalTxt}${o.prev>o.saldo+0.004?` · previsto ${brl.format(o.prev)}`:''}</div>
-  <div class="tools"><button class="chip mini lt" type="button" data-editbox="${esc(b.id)}">Editar</button>${i>0?`<button class="chip mini lt" type="button" data-boxup="${esc(b.id)}" aria-label="Encher antes">↑ Encher antes</button>`:''}${i<n-1?`<button class="chip mini lt" type="button" data-boxdn="${esc(b.id)}" aria-label="Encher depois">↓ Depois</button>`:''}</div></section>`;
+  <div class="bh"><div><h3>${n>1?`<span class="ordn">${i+1}</span>`:''}${esc(b.name)}</h3><small>${b.onde?'Guardado em '+esc(b.onde):'Onde está guardado? Clique em Editar'}${b.meses?' · '+b.meses+' meses de custo fixo':''}</small></div><button class="chip mini lt" type="button" data-editbox="${esc(b.id)}">Editar</button></div>
+  <div class="bv">${brl.format(o.saldo)}${o.goal>0?` <small>de ${brl.format(o.goal)}</small>`:''}</div>${o.goal>0?bar(o.saldo/o.goal):''}
+  ${goalLines(o,cum,pc).map(x=>`<p>${x}</p>`).join('')}
+  ${n>1?`<div class="tools">${i>0?`<button class="chip mini lt" type="button" data-boxup="${esc(b.id)}">↑ Encher antes</button>`:''}${i<n-1?`<button class="chip mini lt" type="button" data-boxdn="${esc(b.id)}">↓ Encher depois</button>`:''}</div>`:''}</section>`;
 }
 function boxesHTML(){
- const B=boxes();
- return `<div class="boxes"><div class="lh"><h2>Minhas caixas</h2><button class="btn" type="button" id="newbox">+ Nova caixa</button></div>
- <p class="meta">O que você guarda enche a primeira caixa até a meta e depois passa para a próxima. Para mandar um valor direto para uma caixa, escolha a caixa no lançamento.</p>
- <div class="boxgrid">${B.list.map((o,i)=>boxCard(o,i,B.list.length)).join('')}</div></div>`;
+ const B=boxes(),pc=pace();let cum=0;
+ return `<div class="boxes"><div class="lh"><h2>Caixas e metas</h2><button class="btn" type="button" id="newbox">+ Nova caixa</button></div>
+ <p class="meta">Cada caixa é um lugar onde o dinheiro fica e pode ter uma meta. O que você guarda enche as caixas na ordem dos números. Para mandar um valor direto para uma caixa, escolha a caixa no lançamento.</p>
+ <div class="boxgrid">${B.list.map((o,i)=>{cum+=o.goal>0?Math.max(0,o.goal-o.saldo):0;return boxCard(o,i,B.list.length,cum,pc)}).join('')}</div></div>`;
 }
 
 /* ---------- diálogo da caixa / meta ---------- */
 let editingBox=null;
 function openBox(b,asGoal){
  editingBox=b;const fc=fixCost();
- $('x-title').textContent=b?'Editar caixa':asGoal?'Nova meta':'Nova caixa';$('x-ok').textContent=b?'Salvar':'Criar';$('x-del').hidden=!b;
+ $('x-title').textContent=b?'Editar caixa':'Nova caixa';$('x-ok').textContent=b?'Salvar':'Criar';$('x-del').hidden=!b;
  $('x-name').value=b?b.name:'';$('x-onde').value=b?b.onde:'';$('x-prazo').value=b?.prazo||'';
  const modo=b?(b.meses?'meses':b.alvo?'valor':'livre'):'valor';
  document.querySelector(`input[name=x-modo][value=${modo}]`).checked=true;
@@ -1120,37 +1156,6 @@ $('x-del').onclick=()=>{
 function moveBox(id,dir){
  const l=sortedBoxes(),i=l.findIndex(b=>b.id===id),j=i+dir;if(i<0||j<0||j>=l.length)return;
  [l[i],l[j]]=[l[j],l[i]];l.forEach((b,k)=>b.ord=k+1);saveBoxes();render();
-}
-
-/* ---------- aba Metas ---------- */
-function renderMeta(){
- const B=boxes(),pc=pace(),goals=B.list.filter(o=>o.goal>0);
- const tot=goals.reduce((a,o)=>a+Math.min(o.saldo,o.goal),0),alvo=goals.reduce((a,o)=>a+o.goal,0);
- $('hd').innerHTML=`<div class="hero"><div><div class="lbl">Metas</div><div class="big">${brl.format(tot)}</div>
-  <span class="tag">${alvo>0?pct(tot/alvo)+' de '+brl.format(alvo):'Crie sua primeira meta'}</span>
-  <div class="sub">Você guarda em média ${brl.format(Math.max(0,pc))} por mês (últimos 3 meses). As metas enchem na ordem das caixas.</div>
-  <div class="tools" style="margin-top:12px"><button class="chip" type="button" id="newgoal">+ Nova meta</button></div></div>
-  <div class="eq">${goals.length?goals.map(o=>`<div><span>${esc(o.b.name)}</span><b>${pct(Math.min(1,o.saldo/o.goal))}</b></div>`).join(''):'<div><span>Nenhuma meta ainda</span><b></b></div>'}</div></div>`;
- let cum=0;
- const cards=B.list.map(o=>{
-  const b=o.b,falta=o.goal>0?Math.max(0,o.goal-o.saldo):0;cum+=falta;
-  let lines=[];
-  if(o.goal<=0)lines.push('Sem valor de meta: recebe o que sobrar depois das outras caixas.');
-  else if(o.full)lines.push(`<b class="good">Meta atingida.</b> O que você guardar agora vai para a próxima caixa.`);
-  else{
-   lines.push(`Faltam <b>${brl.format(falta)}</b>.`);
-   const eta=pc>0?addYm(realYm,Math.ceil(cum/pc)):null;
-   if(b.prazo){
-    const ms=Math.max(1,diffYm(realYm,b.prazo)+1),need=r2(cum/ms);
-    lines.push(`Prazo ${ymLabel(b.prazo)} (${ms} ${ms>1?'meses':'mês'}): guarde ${brl.format(need)} por mês${cum>falta+0.004?', contando as caixas que enchem antes desta':''}.`);
-    if(eta)lines.push(eta<=b.prazo?`<span class="good">✓ No ritmo atual fica pronta em ${ymLabel(eta)}, dentro do prazo.</span>`:`<span class="over">⚠ No ritmo atual só fica pronta em ${ymLabel(eta)}. Aumente o valor guardado ou mande aportes direto para esta caixa.</span>`);
-   }else if(eta)lines.push(`No ritmo atual fica pronta em ${ymLabel(eta)}.`);
-   else lines.push('Comece a guardar para o app estimar quando fica pronta.');
-  }
-  return `<section class="card gcard"${b.cor?` style="--bc:${esc(b.cor)}"`:''}><div class="bh"><div><h3>${esc(b.name)}</h3><small>${b.onde?'Guardado em '+esc(b.onde):'Sem local definido'}${b.meses?' · '+b.meses+' meses de custo fixo':''}</small></div><button class="chip mini lt" type="button" data-editbox="${esc(b.id)}">Editar</button></div>
-   <div class="bv">${brl.format(o.saldo)}${o.goal>0?` <small>de ${brl.format(o.goal)}</small>`:''}</div>${o.goal>0?bar(o.saldo/o.goal):''}
-   ${lines.map(l=>`<p>${l}</p>`).join('')}</section>`}).join('');
- $('body').innerHTML=`<div class="goalgrid">${cards||'<section class="card intro"><h2>Crie sua primeira meta</h2><p>Por exemplo “Viagem, R$ 5.000 até 07/2027”. O app mostra quanto guardar por mês e quando você chega lá.</p></section>'}</div>`;
 }
 
 /* ---------- vencimentos ---------- */
@@ -1256,54 +1261,21 @@ function diagnose(p){
   const nx=catMonth(addYm(ymOf(p),1)),nv=nx.fix+nx.var;if(nv>0&&t.rec>0)out.push({cls:nv/t.rec>=0.3?'warn':'',txt:`Parcelas já comprometidas no mês seguinte: ${brl.format(nv)} (${pct(nv/t.rec)} da receita deste mês).`});
   for(const c of sortedCats())if(c.teto>0){const e=t.cat.by[c.id],v=e?e.fix+e.var:0;if(v>=c.teto*0.8)out.push({cls:v>c.teto?'bad':'warn',txt:`${v>c.teto?'⚠':'●'} ${esc(c.name)}: ${brl.format(v)} de ${brl.format(c.teto)} de teto (${pct(v/c.teto)}).`})}
  }
+ const ao=atr().filter(a=>a.status==='aberta');if(ao.length)out.unshift({cls:'bad',txt:`⚠ ${ao.length} ${ao.length>1?'dívidas atrasadas somam':'dívida atrasada de'} ${brl.format(ao.reduce((t,a)=>t+a.original,0))}. Veja o plano em Dívidas atrasadas, logo abaixo.`});
  const B=boxes(),em=B.list.find(o=>o.b.meses);
  if(em&&B.fc>0)out.push({cls:em.saldo/B.fc>=em.b.meses?'ok':'',txt:`${em.saldo/B.fc>=em.b.meses?'✓':'●'} ${esc(em.b.name)}: ${(em.saldo/B.fc).toLocaleString('pt-BR',{maximumFractionDigits:1})} meses do custo fixo guardados (meta ${em.b.meses}).`});
  return out;
 }
 
-/* ---------- plano de quitação ---------- */
-let extraPay=0;
-function debtsNow(){
- const out=[];
- for(const c of sortedCats())for(const x of c.compras){
-  const d=diffYm(x.start,realYm),k=Math.max(0,d),left=x.n-k;if(left<=0)continue;
-  const pmt=x.pv>0?x.pv:r2(x.v/x.n),i=(+x.juros||0)/100;
-  const bal=i>0?r2(pmt*(1-Math.pow(1+i,-left))/i):r2(x.pv>0?x.pv*left:Array.from({length:left},(_,j)=>parcel(x,k+j+1)).reduce((a,b)=>a+b,0));
-  out.push({id:x.id,name:x.d||'Compra',cat:c.name,pmt,i,left,bal});
- }
- return out;
-}
-function simulate(list,order,extra,roll){
- const ds=list.map(d=>({...d,b:d.bal,end:null}));let m=0,paid=0;
- const sorted=order?[...ds].sort(order):ds;
- while(ds.some(d=>d.b>0.005)&&m<600){
-  m++;let pool=order?extra+(roll?ds.filter(d=>d.end).reduce((a,d)=>a+d.pmt,0):0):0;
-  for(const d of ds){if(d.b<=0.005)continue;d.b*=1+d.i;const pay=Math.min(d.pmt,d.b);d.b-=pay;paid+=pay;if(d.b<=0.005){d.b=0;d.end=m;if(order&&roll)pool+=d.pmt-pay}}
-  if(order)for(const d of sorted){if(pool<=0.005)break;if(d.b<=0.005)continue;const pay=Math.min(pool,d.b);d.b-=pay;pool-=pay;paid+=pay;if(d.b<=0.005){d.b=0;d.end=m}}
- }
- const start=list.reduce((a,d)=>a+d.bal,0);
- return {months:m,interest:r2(paid-start),ends:Object.fromEntries(ds.map(d=>[d.id,d.end])),order:sorted.map(d=>d.id)};
-}
-function payoffHTML(){
- const L=debtsNow();
- if(!L.length)return '<p class="empty">Nenhuma dívida com parcelas a pagar. Lance as dívidas na aba Categorias.</p>';
- const base=simulate(L,null,0,false),av=simulate(L,(a,b)=>b.i-a.i||a.bal-b.bal,extraPay,true),sn=simulate(L,(a,b)=>a.bal-b.bal||b.i-a.i,extraPay,true);
- const hasJ=L.some(d=>d.i>0),best=hasJ?av:sn,bestName=hasJ?'Avalanche':'Bola de neve';
- const when=m=>ymLabel(addYm(realYm,m-1));
- const row=(n,s,note)=>`<tr><th scope="row">${n}</th><td>${when(s.months)}</td><td>${brl.format(Math.max(0,s.interest))}</td><td>${s===base?'—':brl.format(Math.max(0,base.interest-s.interest))}</td><td class="mute">${note}</td></tr>`;
- const byId=Object.fromEntries(L.map(d=>[d.id,d]));
- return `<form id="payf" class="simf"><label><span>Valor extra por mês para adiantar dívidas</span><input id="pay-x" inputmode="decimal" value="${num.format(extraPay)}"></label><button class="btn" type="submit">Calcular</button></form>
- <table class="fct"><thead><tr><th scope="col">Estratégia</th><th scope="col">Livre em</th><th scope="col">Juros pagos</th><th scope="col">Economia</th><th scope="col">Como funciona</th></tr></thead><tbody>
- ${row('Só as parcelas',base,'Paga o mínimo de cada uma, sem adiantar.')}${row('Avalanche',av,'Adianta primeiro a de maior juros. Paga menos juros.')}${row('Bola de neve',sn,'Adianta primeiro a menor dívida. Quita mais rápido uma por uma.')}</tbody></table>
- <p class="meta">Nos dois planos, quando uma dívida acaba, o valor da parcela dela passa a adiantar a próxima.${hasJ?'':' Coloque os juros ao mês nas dívidas (clique numa dívida na aba Categorias) para comparar melhor: compra parcelada sem juros não fica mais barata se adiantada.'}</p>
- <h3 class="h3">Ordem sugerida (${bestName})</h3><ol class="porder">${best.order.map(id=>{const d=byId[id];return `<li><span>${esc(d.name)}<small>${esc(d.cat)} · ${d.left}x de ${brl.format(d.pmt)}${d.i>0?' · '+num.format(d.i*100)+'% a.m.':' · sem juros'}</small></span><b>${brl.format(d.bal)}<small>quita em ${when(best.ends[id]||best.months)}</small></b></li>`}).join('')}</ol>`;
-}
-
-/* ---------- recorrentes: lista e diálogo ---------- */
-function recHTML(){
- const l=config.recorrentes||[];
- return `${l.length?`<ul class="rlist">${l.map(r=>`<li><button class="rowb" type="button" data-editrec="${esc(r.id)}">${esc(r.d)}<small>${KN[r.k]}${r.dia&&r.k!=='rec'?' · vence dia '+r.dia:''} · desde ${ymLabel(r.de)}${r.ate?' até '+ymLabel(r.ate):''}</small></button><b>${brl.format(r.v)}</b></li>`).join('')}</ul>`:'<p class="empty">Nenhuma conta recorrente ainda. Ex.: aluguel, internet, academia, salário.</p>'}
- <button class="btn" type="button" id="newrec">+ Nova conta recorrente</button>`;
+/* ---------- recorrentes: card na aba Categorias e diálogo ---------- */
+function recCard(ym){
+ const l=config.recorrentes||[],on=r=>r.de<=ym&&(!r.ate||ym<=r.ate),tot=r2(l.filter(r=>on(r)&&r.k!=='rec').reduce((a,r)=>a+r.v,0)),shut=folded.has('recorrentes');
+ const rows=l.map(r=>`<div class="it inst"><button class="d rowb" type="button" data-editrec="${esc(r.id)}" title="Editar">${esc(r.d)}<small>${KN[r.k]}${r.dia&&r.k!=='rec'?' · vence dia '+r.dia:''} · ${on(r)?'desde '+ymLabel(r.de):r.de>ym?'começa em '+ymLabel(r.de):'terminou em '+ymLabel(r.ate)}${r.ate&&on(r)?' até '+ymLabel(r.ate):''}</small></button><span class="v">${num.format(r.v)}</span><span></span></div>`).join('');
+ return `<section class="list catcard reccard${shut?' shut':''}" style="--c:#4b5a66;--fg:#ffffff">
+ <div class="lh"><button class="fold" type="button" data-fold="recorrentes" aria-expanded="${!shut}"><span class="chev" aria-hidden="true">▾</span><h2>Recorrentes</h2>${shut&&l.length?`<span class="cnt">${l.length} ${l.length>1?'contas':'conta'}</span>`:''}</button><span class="tot">${brl.format(tot)}</span></div>
+ <div class="meta">Contas que se repetem todo mês, como aluguel, internet ou salário. Entram sozinhas nos meses, do mês atual em diante.</div>
+ <div class="items">${rows||'<div class="empty">Nenhuma conta recorrente ainda.</div>'}</div>
+ <button class="btn adddebt" type="button" id="newrec">+ Nova recorrente</button></section>`;
 }
 let editingRec=null;
 function openRec(r){
@@ -1333,6 +1305,94 @@ $('r-del').onclick=()=>{
  showUndo(`“${r.d}” excluída deste mês em diante`,()=>{config.recorrentes.splice(ix,0,r);saveCfg();for(const [p,it] of backup){p.items=it;savePeriod(p)}render()});
 };
 
+/* ---------- dívidas atrasadas (Serasa...): propostas e plano para quitar ---------- */
+const atr=()=>config.atrasadas||(config.atrasadas=[]);
+let atrB=null,atrC=0;
+const atrCost=a=>Math.min(a.avista||Infinity,a.n?(a.entrada||0)+a.n*a.parcela:Infinity,a.original||Infinity);
+function atrSuggest(){const F=forecast(6);return Math.max(0,Math.floor(F.reduce((t,r)=>t+r.livre,0)/F.length/10)*10)}
+function planAtr(B,C){
+ // Mês a mês: junta o que sobra; paga à vista quando der, ou fecha o parcelamento se a parcela couber nos meses seguintes
+ const pend=atr().filter(a=>a.status==='aberta').sort((x,y)=>atrCost(x)-atrCost(y)),commits=[],steps=[];
+ const maxC=(a,b)=>{let x=0;for(let k=a;k<=b;k++)x=Math.max(x,commits[k]||0);return x};
+ let cash=C,m=0,paid=0;
+ while(pend.length&&m<120){
+  if(m>0)cash+=Math.max(0,B-(commits[m]||0)); // o mês atual já está em andamento: começa a juntar no próximo
+  while(pend.length){
+   const a=pend[0],av=a.avista||(!a.n?a.original:0),pcTot=a.n?(a.entrada||0)+a.n*a.parcela:Infinity;
+   if(av&&cash>=av-0.004){cash-=av;paid+=av;steps.push({m,a,tipo:'avista',v:av});pend.shift();continue}
+   if(a.n&&cash>=(a.entrada||0)-0.004&&B-maxC(m+1,m+a.n)>=a.parcela-0.004){
+    if(av&&B>0&&Math.ceil((av-cash)/B)<=3&&av<pcTot*0.9)break; // falta pouco para pagar à vista, mais barato
+    cash-=a.entrada||0;for(let k=m+1;k<=m+a.n;k++)commits[k]=(commits[k]||0)+a.parcela;paid+=pcTot;steps.push({m,a,tipo:'parc'});pend.shift();continue;
+   }
+   break;
+  }
+  m++;
+ }
+ const last=steps.length?Math.max(...steps.map(s=>s.m)):0,ends=steps.filter(s=>s.tipo==='parc').map(s=>s.m+s.a.n);
+ return {steps,left:pend,limpo:addYm(realYm,last),fim:addYm(realYm,Math.max(last,...ends)),paid:r2(paid),orig:r2(steps.reduce((t,s)=>t+s.a.original,0))};
+}
+function atrOptions(a){
+ const o=[];
+ if(a.avista)o.push(`à vista ${brl.format(a.avista)}${a.original>a.avista?` (${pct(1-a.avista/a.original)} de desconto)`:''}`);
+ if(a.n)o.push(`${a.entrada?'entrada '+brl.format(a.entrada)+' + ':''}${a.n}x de ${brl.format(a.parcela)} (total ${brl.format((a.entrada||0)+a.n*a.parcela)})`);
+ return o.length?o.join(' ou '):'sem proposta ainda: peça uma ao credor';
+}
+function atrHTML(){
+ const L=atr(),open=L.filter(a=>a.status==='aberta');
+ const rows=L.map(a=>`<li class="atr ${a.status}"><button class="rowb" type="button" data-editatr="${esc(a.id)}">${esc(a.credor)}<small>Dívida de ${brl.format(a.original)} · ${atrOptions(a)}${a.obs?' · '+esc(a.obs):''}</small></button>
+  <span class="tools">${a.status==='quitada'?'<span class="pill ok">✓ Quitada</span>':a.status==='acordo'?'<span class="pill ok">✓ Acordo fechado</span>':`${a.avista?`<button class="okb" type="button" data-atrpay="avista" data-id="${esc(a.id)}">Paguei à vista</button>`:''}${a.n?`<button class="okb" type="button" data-atrpay="parc" data-id="${esc(a.id)}">Fechei o parcelamento</button>`:''}`}</span></li>`).join('');
+ let plan='';
+ if(open.length){
+  const B=atrB??atrSuggest(),P=planAtr(B,atrC),byM={};
+  for(const st of P.steps)(byM[st.m]=byM[st.m]||[]).push(st);
+  plan=`<form id="atrf" class="simf"><b>Montar o plano</b>
+   <label><span>Quanto posso usar por mês</span><input id="at-b" inputmode="decimal" value="${num.format(B)}"></label>
+   <label><span>Dinheiro guardado que posso usar agora</span><input id="at-c" inputmode="decimal" value="${num.format(atrC)}"></label>
+   <button class="btn" type="submit">Montar plano</button></form>
+   <p class="meta">Sugestão: ${brl.format(atrSuggest())} por mês, a média do que sobra nos próximos 6 meses depois das contas e da reserva mínima. Você tem ${brl.format(Math.max(0,cxTotals().real))} na caixinha.</p>
+   ${P.steps.length?`<ol class="porder plan2">${P.steps.map(st=>{const a=st.a,when=ymLabel(addYm(realYm,st.m));return st.tipo==='avista'
+    ?`<li><span>${when}: pagar ${esc(a.credor)} à vista<small>${brl.format(st.v)} em vez de ${brl.format(a.original)}${a.original>st.v?', economia de '+brl.format(a.original-st.v):''}</small></span><b>${brl.format(st.v)}</b></li>`
+    :`<li><span>${when}: fechar o parcelamento de ${esc(a.credor)}<small>${a.entrada?'entrada de '+brl.format(a.entrada)+' agora, depois ':''}${a.n}x de ${brl.format(a.parcela)}, de ${ymLabel(addYm(realYm,st.m+1))} a ${ymLabel(addYm(realYm,st.m+a.n))}</small></span><b>${brl.format(a.entrada||a.parcela)}</b></li>`}).join('')}</ol>`:''}
+   ${P.left.length?`<p class="verdict bad">⚠ Com ${brl.format(B)} por mês ${P.left.length>1?P.left.length+' dívidas não cabem':'uma dívida não cabe'} no plano (${P.left.map(a=>esc(a.credor)).join(', ')}). Aumente o valor por mês, use parte do dinheiro guardado ou peça uma proposta com parcela menor.</p>`
+    :`<p class="verdict ok">✓ Você resolve todas as dívidas atrasadas até ${ymLabel(P.limpo)}${P.fim>P.limpo?` e as parcelas dos acordos terminam em ${ymLabel(P.fim)}`:''}. Vai pagar ${brl.format(P.paid)} por dívidas que somam ${brl.format(P.orig)}${P.orig>P.paid?`, ${brl.format(P.orig-P.paid)} a menos`:''}.</p>`}
+   <ul class="tips"><li>Começa pelas dívidas mais baratas de resolver, para limpar o nome mais rápido.</li><li>Peça a cada credor uma proposta à vista e uma parcelada: à vista costuma ter desconto maior.</li><li>Só feche parcela que cabe no mês. Acordo que atrasa volta a negativar.</li><li>Ao fechar, aperte o botão na dívida: o app lança os pagamentos na categoria “Acordos de dívidas”, e eles entram nas despesas dos meses.</li></ul>`;
+ }
+ return `${L.length?`<ul class="rlist">${rows}</ul>`:'<p class="empty">Nenhuma dívida atrasada cadastrada.</p>'}<button class="btn" type="button" id="newatr">+ Cadastrar dívida atrasada</button>${plan}`;
+}
+function closeAtr(a,tipo){
+ let c=sortedCats().find(x=>x.name==='Acordos de dívidas'),made=false;
+ if(!c){c={id:'c-'+uid(),name:'Acordos de dívidas',color:'#0f9f8f',ord:Math.max(0,...Object.values(cats).map(x=>x.ord||0))+1,compras:[]};cats[c.id]=c;made=true}
+ const add=[];
+ if(tipo==='avista'){add.push({id:uid(),d:a.credor+' (à vista)',v:a.avista,n:1,start:realYm,tipo:'fix'});a.status='quitada'}
+ else{if(a.entrada)add.push({id:uid(),d:a.credor+' (entrada)',v:a.entrada,n:1,start:realYm,tipo:'fix'});
+  add.push({id:uid(),d:a.credor+' (acordo)',v:r2(a.parcela*a.n),pv:a.parcela,n:a.n,start:a.entrada?addYm(realYm,1):realYm,tipo:'fix'});a.status='acordo'}
+ c.compras.push(...add);saveCat(c);saveCfg();render();
+ showUndo(`${a.credor}: ${tipo==='avista'?'pagamento lançado':'acordo lançado'} em Acordos de dívidas`,()=>{
+  c.compras=c.compras.filter(x=>!add.includes(x));a.status='aberta';
+  if(made&&!c.compras.length){delete cats[c.id];del('categorias/'+c.id)}else saveCat(c);saveCfg();render()});
+}
+let editingAtr=null;
+function openAtr(a){
+ editingAtr=a;
+ $('a-title').textContent=a?'Editar dívida atrasada':'Dívida atrasada';$('a-ok').textContent=a?'Salvar':'Cadastrar';$('a-del').hidden=!a;$('a-st-l').hidden=!a;
+ $('a-cred').value=a?a.credor:'';$('a-orig').value=a?num.format(a.original):'';$('a-av').value=a?.avista?num.format(a.avista):'';
+ $('a-ent').value=a?.entrada?num.format(a.entrada):'';$('a-n').value=a?.n||'';$('a-parc').value=a?.parcela?num.format(a.parcela):'';$('a-obs').value=a?.obs||'';$('a-st').value=a?.status||'aberta';$('a-msg').textContent='';
+ $('adlg').showModal();$('a-cred').focus();
+}
+$('a-cancel').onclick=()=>$('adlg').close();
+$('aform').addEventListener('submit',e=>{
+ e.preventDefault();e.stopPropagation();
+ const v=id=>{const x=parse($(id).value);return isNaN(x)?0:Math.max(0,x)},cred=$('a-cred').value.trim(),orig=v('a-orig'),av=v('a-av'),ent=v('a-ent'),n=parseInt($('a-n').value)||0,parc=v('a-parc');
+ if(!cred)return $('a-cred').focus();if(!orig)return $('a-orig').focus();
+ if((n>0)!==(parc>0)){$('a-msg').textContent='Para a proposta parcelada, preencha o número de parcelas e o valor da parcela.';return}
+ const a=editingAtr||{id:'a'+uid(),status:'aberta'};
+ Object.assign(a,{credor:cred,original:orig});for(const k of ['avista','entrada','n','parcela','obs'])delete a[k];
+ if(av)a.avista=av;if(n&&parc){a.n=Math.min(120,n);a.parcela=parc;if(ent)a.entrada=ent}
+ const obs=$('a-obs').value.trim();if(obs)a.obs=obs;if(editingAtr)a.status=$('a-st').value;
+ if(!editingAtr)atr().push(a);saveCfg();$('adlg').close();render();
+});
+$('a-del').onclick=()=>{const a=editingAtr,l=atr(),ix=l.indexOf(a);if(ix<0)return;l.splice(ix,1);saveCfg();$('adlg').close();render();showUndo(`“${a.credor}” excluída`,()=>{l.splice(ix,0,a);saveCfg();render()})};
+
 /* ---------- aba Planejamento ---------- */
 function renderPlan(){
  applyRec(pOf(realYm));
@@ -1344,10 +1404,9 @@ function renderPlan(){
   <div class="eq"><div><span>Atrasadas</span><b>${brl.format(sum(A.late))}</b></div><div><span>Vencem em 7 dias</span><b>${brl.format(sum(A.soon))}</b></div><div><span>Custo fixo médio</span><b>${brl.format(fixCost())}</b></div></div></div>`;
  $('body').innerHTML=`<div class="plangrid">
   <section class="card wide2"><h2>Vencimentos</h2><div class="duegrid">${duesHTML(realYm,'Este mês')}${duesHTML(addYm(realYm,1),'Próximo mês')}</div></section>
-  <section class="card"><h2>Diagnóstico de ${esc(label(dp))}</h2><p class="meta">Escolha outro mês na aba Meses para ver o diagnóstico dele.</p><ul class="diag">${D.map(x=>`<li class="${x.cls}">${x.txt}</li>`).join('')}</ul></section>
-  <section class="card"><h2>Contas recorrentes</h2><p class="meta">Entram sozinhas em cada mês, do mês atual em diante. Excluir uma delas num mês tira só daquele mês.</p>${recHTML()}</section>
+  <section class="card wide2"><h2>Diagnóstico de ${esc(label(dp))}</h2><p class="meta">Escolha outro mês na aba Meses para ver o diagnóstico dele.</p><ul class="diag">${D.map(x=>`<li class="${x.cls}">${x.txt}</li>`).join('')}</ul></section>
   <section class="card wide2"><h2>Previsão dos próximos meses</h2><p class="meta">Quanto sobra em cada mês depois do que já está comprometido e da reserva mínima. Use para decidir se cabe uma compra parcelada nova.</p>${forecastHTML()}</section>
-  <section class="card wide2"><h2>Plano de quitação das dívidas</h2><p class="meta">Usa as dívidas lançadas nas categorias que ainda têm parcelas.</p>${payoffHTML()}</section>
+  <section class="card wide2"><h2>Dívidas atrasadas</h2><p class="meta">Cadastre as dívidas em atraso, como as que aparecem no Serasa, com as propostas de pagamento que o credor oferece. O app monta um plano que cabe no que sobra do seu mês, sem atrapalhar as contas em dia.</p>${atrHTML()}</section>
  </div>`;
 }
 
@@ -1358,7 +1417,7 @@ function fromServer(d){
  cx={items:(d.caixinha?.items||[]).map(i=>({...i})),meta:+d.caixinha?.meta||0,caixas:(d.caixinha?.caixas||[]).map(b=>({...b}))};
  anos=(d.anos||[]).map(Number);
  cats={};for(const [id,c] of Object.entries(d.categorias||{}))cats[id]={id,name:String(c.name||'Categoria'),color:isHex(c.color)?c.color:'#7a5af8',ord:+c.ord||0,compras:(c.compras||[]).map(x=>({...x})),...(c.venc?{venc:+c.venc}:{}),...(c.teto?{teto:+c.teto}:{}),...(c.pagos?{pagos:[...c.pagos]}:{})};
- const cf=d.config||{};config={cores:{...(cf.cores||{})},padrao:{fix:50,var:30,res:20,...(cf.padrao||{})},regras:(cf.regras||[]).map(r=>({...r})),recorrentes:(cf.recorrentes||[]).map(r=>({...r}))};
+ const cf=d.config||{};config={cores:{...(cf.cores||{})},padrao:{fix:50,var:30,res:20,...(cf.padrao||{})},regras:(cf.regras||[]).map(r=>({...r})),recorrentes:(cf.recorrentes||[]).map(r=>({...r})),atrasadas:(cf.atrasadas||[]).map(a=>({...a}))};
  applyColors();
 }
 async function boot(){
@@ -1366,8 +1425,8 @@ async function boot(){
  try{fromServer(await api('GET','/api/dados'));status('Tudo salvo')}
  catch(e){status('Não consegui ler os dados: '+e.message)}
  if(!get(cur))cur=mid(TY,TM);
- const h={'#meses':'mes','#caixinha':'cx','#metas':'meta','#categorias':'cat','#planejamento':'plan','#historico':'hist','#config':'cfg'}[location.hash];if(h)view=h;
- if(!['mes','cx','meta','cat','plan','hist','cfg'].includes(view))view='mes';
+ const h={'#meses':'mes','#caixinha':'cx','#metas':'cx','#categorias':'cat','#planejamento':'plan','#historico':'hist','#config':'cfg'}[location.hash];if(h)view=h;
+ if(view==='meta')view='cx';if(!['mes','cx','cat','plan','hist','cfg'].includes(view))view='mes';
  ensureBoxes();applyRec(pOf(realYm));
  for(const b of document.querySelectorAll('nav button[data-v]'))b.setAttribute('aria-current',b.dataset.v===view);
  loaded=true;render();
