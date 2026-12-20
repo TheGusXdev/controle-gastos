@@ -27,6 +27,14 @@ Seus dados ficam só no seu computador, em `%APPDATA%\ControleGastos\data.json`,
   - importar planilha (.xlsx no formato da planilha original);
   - versão e atualização: ao achar versão nova, mostra **Baixar e atualizar** ou **Cancelar**. O app baixa o .exe novo, troca o arquivo e reabre sozinho.
 
+## Android e sincronização
+
+O mesmo app roda no celular Android: na página [Releases](../../releases/latest), baixe o **ControleGastos.apk** no celular e toque nele para instalar (o Android pede para permitir instalar apps desta fonte). O app avisa quando sai versão nova.
+
+Para o PC e o celular ficarem com os mesmos dados, use **Configurações › Sincronizar** nos dois, com o mesmo repositório privado do GitHub (ex.: `TheGusXdev/controle-gastos-dados`) e o mesmo token. O token é um *fine-grained token* com acesso só a esse repositório e permissão **Contents: Read and write**. Cada aparelho continua funcionando sem internet e sincroniza sozinho a cada minuto e depois de cada mudança; para cada mês, categoria, caixa e configuração fica a versão mais nova.
+
+O app Android fica em `android-app/` (Capacitor). A tela é a mesma `gastos/static/index.html`; o `android-app/src/backend.js` responde às rotas `/api/...` no próprio celular. Quando mudar uma função `clean_*` em `gastos/store.py`, mude a equivalente em `android-app/src/store.js` e atualize `tests/normalize_in.json` e `tests/normalize_out.json`: os testes dos dois lados conferem que limpam igual.
+
 ## Para desenvolvedores
 
 ```bash
