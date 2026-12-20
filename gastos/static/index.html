@@ -2064,7 +2064,7 @@ function showVer(v,erro){
   $('ab-notes').textContent=cleanNotes(nova.notas)||'Você está na '+v.versao+'.';
   $('ab-dl').textContent=v.pode_atualizar?'Baixar e atualizar':'Abrir a página de download';
   $('ab-new').hidden=false;$('ab-acts').hidden=true;$('vermsg').textContent='Encontrei uma versão nova. Quer baixar agora?';
- }else if(lastCheck){$('vermsg').textContent=erro?'Não consegui verificar: '+erro:'Você está na versão mais nova.'}
+ }else if(lastCheck){$('vermsg').textContent=erro?(/desenvolvedor/.test(erro)?erro:'Não consegui verificar: '+erro):'Você está na versão mais nova.'}
 }
 async function versao(){try{showVer(await api('GET','/api/versao'))}catch{}}
 async function checkUpdate(){

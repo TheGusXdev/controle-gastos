@@ -54,7 +54,7 @@ def check(force: bool = False) -> dict:
             follow_redirects=True,
         )
         if r.status_code == 404:
-            raise RuntimeError("não encontrei os downloads (o repositório precisa ser público)")
+            raise RuntimeError("As novas versões são enviadas direto pelo desenvolvedor.")
         r.raise_for_status()
         data = r.json()
         asset = next((a for a in data.get("assets", []) if a.get("name") == ASSET), None)
