@@ -511,7 +511,7 @@ tr.det summary{cursor:pointer;color:var(--ok);font-weight:600;font-size:14px}
   </div>
  </form>
 </dialog>
-<input type="file" id="file" accept=".xlsx,.xlsm" hidden>
+<input type="file" id="file" accept=".xlsx,.xlsm,.json" hidden>
 <div class="overlay" id="over" hidden><div><h2 id="ovt">Atualizando…</h2><p id="ovp">A versão nova foi baixada. O app vai fechar e abrir de novo sozinho em alguns segundos. Seus dados continuam salvos.</p></div></div>
 <div class="toast" id="toast" hidden><span id="tmsg"></span><button id="tundo" type="button">Desfazer</button></div>
 
@@ -543,6 +543,7 @@ const mid=(y,m)=>`m-${y}-${pad2(m)}`;
 const ymLabel=ym=>ym?`${ym.slice(5)}/${ym.slice(0,4)}`:'';
 const wide=()=>matchMedia('(min-width:900px)').matches;
 const isHex=c=>/^#[0-9a-f]{6}$/i.test(c||'');
+const PLAT=window.GASTOS_PLATFORM||'pc',DEVICE=PLAT==='android'?'celular':'computador',OTHER=PLAT==='android'?'PC':'celular';
 const fgFor=hex=>{const n=parseInt(hex.slice(1),16),c=[n>>16,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4}),L=.2126*c[0]+.7152*c[1]+.0722*c[2];return (1.05)/(L+.05)>=(L+.05)/.05?'#ffffff':'#141414'};
 
 let periods={},cx={items:[],meta:0,caixas:[]},anos=[],cats={},config={cores:{},padrao:{fix:50,var:30,res:20},regras:[]},loaded=false;
@@ -566,11 +567,11 @@ function save(path,data){
 async function flush(path){
  const e=q[path];if(!e.next){e.busy=false;return}
  e.busy=true;const d=e.next;e.next=null;status('Salvando…');
- try{await api('PUT','/api/'+path,d);status('Tudo salvo')}
+ try{await api('PUT','/api/'+path,d);status('Tudo salvo');syncSoon()}
  catch(err){status('Erro ao salvar: '+err.message)}
  flush(path);
 }
-async function del(path){try{await api('DELETE','/api/'+path);status('Tudo salvo')}catch{status('Erro ao excluir.')}}
+async function del(path){try{await api('DELETE','/api/'+path);status('Tudo salvo');syncSoon()}catch{status('Erro ao excluir.')}}
 function status(t){$('status').textContent=t}
 
 /* ---------- periods: 12 months per year plus extra tabs ---------- */
@@ -885,7 +886,9 @@ function renderCfg(){
  const p=get(cur)||get(mid(TY,TM)),P=rulePct(p);
  const extras=Object.values(periods).filter(x=>!x.month).sort((a,b)=>a.year-b.year||a.ord-b.ord);
  $('hd').innerHTML=`<div class="hero" style="grid-template-columns:minmax(0,1fr)"><div><div class="lbl">Configurações</div><div class="big" style="font-size:clamp(34px,5vw,48px)">Cores, porcentagens e atualizações</div></div></div>`;
+ const sySec={k:'sync',t:'Sincronizar com o '+OTHER,ic:'sync',html:()=>`<div id="sycard">${syncCard()}</div>`};
  $('body').innerHTML=sideLayout('cfg',[
+  ...(PLAT==='android'?[{g:'Sincronização'},sySec]:[]),
   {g:'Aparência'},
  {k:'tema',t:'Tema',ic:'tema',html:()=>`<p class="meta">Muda as cores do app inteiro. As cores dos cards e das categorias continuam as suas.</p>
   <div class="themes">${Object.entries(TEMAS).map(([id,[n,c]])=>`<button type="button" class="theme" data-tema="${id}" aria-pressed="${(config.tema||'original')===id}"><span class="sw5">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span><span>${n}</span></button>`).join('')}</div>`},
@@ -912,9 +915,9 @@ function renderCfg(){
    <p class="formmsg" id="rf-msg"></p>
   </form>`},
   {g:'App'},
- {k:'imp',t:'Importar planilha',ic:'imp',html:()=>`<p class="meta">Traz os meses e a caixa de uma planilha de gastos (.xlsx) no formato da sua planilha. Um mês que já existe é substituído.</p>
-  <button class="btn" type="button" id="t-imp">Escolher planilha</button>`},
- {k:'ver',t:'Versão e atualizações',ic:'ver',html:()=>`<p>Versão <b id="ver">${esc(vinfo?.versao||'…')}</b></p><p class="meta" id="vermsg">Seus dados ficam só neste computador.</p>
+ ...(PLAT==='android'?[]:[sySec,{k:'imp',t:'Importar planilha ou backup',ic:'imp',html:()=>`<p class="meta">Traz os meses e a caixa de uma planilha de gastos (.xlsx) no formato da sua planilha. Um mês que já existe é substituído. Também aceita um backup (data.json da pasta backups), que substitui todos os dados.</p>
+  <button class="btn" type="button" id="t-imp">Escolher arquivo</button>`}]),
+ {k:'ver',t:'Versão e atualizações',ic:'ver',html:()=>`<p>Versão <b id="ver">${esc(vinfo?.versao||'…')}</b></p><p class="meta" id="vermsg">Seus dados ficam neste ${DEVICE}${syst?.conectado?' e no seu repositório privado de sincronização':''}.</p>
   <div class="acts" id="ab-acts"><button type="button" class="btn ghost" id="ab-check">Procurar atualização</button></div>
   <div id="ab-new" hidden><div class="newv"><b id="ab-newt"></b><p id="ab-notes" class="mute"></p></div>
    <div class="acts"><button type="button" class="btn ghost" id="ab-cancel">Cancelar</button><button type="button" class="btn" id="ab-dl">Baixar e atualizar</button></div></div>`}
@@ -1027,6 +1030,8 @@ document.addEventListener('click',e=>{
  if(b.id==='ab-check')return checkUpdate();
  if(b.id==='ab-cancel'){$('ab-new').hidden=true;$('ab-acts').hidden=false;$('vermsg').textContent='Tudo bem. Você pode atualizar depois por aqui.';return}
  if(b.id==='ab-dl')return doUpdate();
+ if(b.id==='sy-now')return syncNow(true);
+ if(b.id==='sy-off')return syncSet('','');
  if(b.id==='addyear'){anos=[...new Set([...anos,...years(),years().slice(-1)[0]+1])].sort();save('anos',{anos});openYears.add(anos.slice(-1)[0]);render();return}
  if(b.id==='editp'){const p=get(cur);if(p.month)return clearMonth(p);return openDlg(p)}
  if(b.id==='copyprev'){
@@ -1900,7 +1905,7 @@ const ICO={venc:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h
  fer:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',atr:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
  tema:'<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2z"/>',
  cores:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
- pct:'<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',imp:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',ver:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>'};
+ pct:'<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',imp:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',ver:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',sync:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'};
 const ico=k=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]||''}</svg>`;
 function sideLayout(v,items){
  const real=items.filter(x=>x.k);let k=side[v];if(!real.some(x=>x.k===k))k=real[0].k;const it=real.find(x=>x.k===k);
@@ -1943,6 +1948,15 @@ async function boot(){
  try{const st=JSON.parse(localStorage.getItem('gastos-view')||'{}');if(st.view)view=st.view;if(st.cur)cur=st.cur}catch{}
  try{fromServer(await api('GET','/api/dados'));status('Tudo salvo')}
  catch(e){status('Não consegui ler os dados: '+e.message)}
+ // Com a sincronização ligada, traz primeiro o que o outro aparelho mudou (até 8 s),
+ // para as contas recorrentes e a caixa padrão não serem criadas em cima de dados velhos
+ try{syst=await api('GET','/api/sync')}catch{}
+ if(syst?.conectado){
+  status('Sincronizando…');
+  await Promise.race([syncNow(),new Promise(r=>setTimeout(r,8000))]);
+  if(pendingRemote&&!syncing){pendingRemote=false;try{fromServer(await api('GET','/api/dados'))}catch{}}
+  status('Tudo salvo');
+ }
  if(!get(cur))cur=mid(TY,TM);
  const h={'#meses':'mes','#caixinha':'cx','#metas':'cx','#categorias':'cat','#planejamento':'plan','#historico':'hist','#config':'cfg'}[location.hash];if(h)view=h;
  if(view==='meta')view='cx';if(!['mes','cx','cat','plan','hist','cfg'].includes(view))view='mes';
@@ -1952,8 +1966,9 @@ async function boot(){
  if((config.ferias||[]).map(f=>ferPast(f)&&f.snap?false:ferSnap(f)).some(Boolean))saveCfg(); // guarda os valores de cada férias
  for(const b of document.querySelectorAll('nav button[data-v]'))b.setAttribute('aria-current',b.dataset.v===view);
  loaded=true;render();
- if(!Object.keys(periods).length&&!cx.items.length)status('Dica: em Configurações › Importar planilha você traz os dados da sua planilha de gastos.');
+ if(!Object.keys(periods).length&&!cx.items.length)status(PLAT==='android'?'Dica: em Configurações › Sincronizar com o PC você traz os dados que já estão no computador.':'Dica: em Configurações › Importar planilha você traz os dados da sua planilha de gastos.');
  versao();
+ showSync();
 }
 let wasWide=wide();addEventListener('resize',()=>{if(wide()!==wasWide){wasWide=wide();render()}});
 
@@ -1964,15 +1979,66 @@ $('file').onchange=async()=>{
  try{
   const r=await fetch('/api/importar',{method:'POST',body:fd});const j=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(j.detail||'erro '+r.status);
-  fromServer(await api('GET','/api/dados'));render();
+  fromServer(await api('GET','/api/dados'));if(!get(cur))cur=mid(TY,TM);render();syncSoon();
+  if(j.backup)return status('Backup restaurado.');
   const parts=[];if(j.adicionados)parts.push(j.adicionados+(j.adicionados>1?' abas novas':' aba nova'));if(j.substituidos)parts.push(j.substituidos+(j.substituidos>1?' abas atualizadas':' aba atualizada'));if(j.caixinha)parts.push('caixinha importada');
   status('Planilha importada: '+(parts.join(', ')||'nada novo')+'.');
  }catch(e){status('Não consegui importar: '+e.message)}
 };
 
+/* ---------- sync with the other device (private GitHub repository) ---------- */
+let syst=null,syncing=false,syncT=0,pendingRemote=false;
+const hhmm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+function syncMsg(){
+ if(!syst?.conectado)return `Deixa o PC e o celular com os mesmos dados. Eles ficam guardados num repositório privado seu no GitHub. Use o mesmo repositório e o mesmo token aqui e no ${OTHER}.`;
+ if(syncing)return 'Sincronizando…';
+ if(syst.erro)return 'Não consegui sincronizar: '+syst.erro+'. Vou tentar de novo sozinho.';
+ return syst.ultima?'Sincronizado às '+hhmm(syst.ultima)+'. Sincroniza sozinho a cada minuto e logo depois de cada mudança.':'Conectado.';
+}
+function syncCard(){
+ if(syst?.conectado)return `<p>Repositório <b>${esc(syst.repo)}</b></p><p class="meta" id="symsg">${esc(syncMsg())}</p>
+  <div class="acts"><button type="button" class="btn ghost" id="sy-off">Desconectar</button><button type="button" class="btn" id="sy-now">Sincronizar agora</button></div>`;
+ return `<p class="meta" id="symsg">${esc(syncMsg())}</p>
+  <form id="syf" class="rulef">
+   <label style="flex:1 1 220px"><span>Repositório</span><input id="sy-repo" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(syst?.repo||'TheGusXdev/controle-gastos-dados')}"></label>
+   <label style="flex:2 1 260px"><span>Token do GitHub</span><input id="sy-tok" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+   <button class="btn" type="submit" id="sy-go">Conectar</button>
+   <p class="formmsg" id="sy-err"></p>
+  </form>`;
+}
+function showSync(){if(view==='cfg'&&$('sycard')&&!$('sycard').contains(document.activeElement))$('sycard').innerHTML=syncCard();else if($('symsg'))$('symsg').textContent=syncMsg()}
+async function syncSet(repo,token){
+ try{syst=await api('PUT','/api/sync',{repo,token});if(syst.conectado){fromServer(await api('GET','/api/dados'));if(!get(cur))cur=mid(TY,TM);render();status('Sincronização ligada')}else render()}
+ catch(e){if($('sy-err'))$('sy-err').textContent='Não consegui conectar: '+e.message;if($('sy-go')){$('sy-go').disabled=false;$('sy-go').textContent='Conectar'}}
+}
+document.addEventListener('submit',e=>{
+ if(e.target.id!=='syf')return;e.preventDefault();
+ const repo=$('sy-repo').value.trim(),tok=$('sy-tok').value.trim();
+ if(!/^[\w.-]+\/[\w.-]+$/.test(repo))return $('sy-err').textContent='Escreva o repositório como usuario/nome.';
+ if(!tok)return $('sy-err').textContent='Cole o token do GitHub.';
+ $('sy-err').textContent='';$('sy-go').disabled=true;$('sy-go').textContent='Conectando…';syncSet(repo,tok);
+},true);
+const busy=()=>Object.values(q).some(e=>e.busy||e.next);
+async function syncNow(manual){
+ if(syncing||!syst?.conectado)return;
+ syncing=true;if(manual)showSync();
+ try{const r=await api('POST','/api/sincronizar');syst=r;if(r.mudou)pendingRemote=true}catch(e){syst={...syst,erro:e.message}}
+ syncing=false;showSync();applyRemote();
+}
+function syncSoon(){if(!syst?.conectado)return;clearTimeout(syncT);syncT=setTimeout(syncNow,3000)}
+async function applyRemote(){
+ // Só troca a tela quando você não está digitando nem com uma janela aberta
+ const a=document.activeElement;
+ if(!loaded||!pendingRemote||busy()||document.querySelector('dialog[open]')||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))return;
+ pendingRemote=false;
+ try{fromServer(await api('GET','/api/dados'));if(!get(cur))cur=mid(TY,TM);render();status('Dados do '+OTHER+' recebidos')}catch{}
+}
+setInterval(syncNow,60000);setInterval(applyRemote,2000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
+
 /* ---------- version and updates ---------- */
 let vinfo=null,dismissed=null,lastCheck=false;
-function cleanNotes(t){return String(t||'').replace(/\*\*/g,'').split('\n').filter(l=>!/^(Baixe o|Na primeira vez)/.test(l.trim())).join('\n').trim()}
+function cleanNotes(t){return String(t||'').replace(/\*\*/g,'').split('\n').filter(l=>!/^(Baixe o|Na primeira vez|No celular Android)/.test(l.trim())).join('\n').trim()}
 function showVer(v,erro){
  vinfo=v;const nova=v.nova;
  $('upd').hidden=!nova||dismissed===nova.versao;
@@ -1998,7 +2064,7 @@ async function doUpdate(){
  if(!vinfo?.nova)return;
  if(!vinfo.pode_atualizar){location.href='https://github.com/'+vinfo.repo+'/releases/latest';return}
  $('over').hidden=false;$('ovt').textContent='Baixando a versão '+vinfo.nova.versao+'…';$('ovp').textContent='Isso leva alguns segundos. Depois o app fecha e abre de novo sozinho. Seus dados continuam salvos.';
- try{await api('POST','/api/atualizar');$('ovt').textContent='Atualizando…'}
+ try{const j=await api('POST','/api/atualizar');if(j.msg){$('over').hidden=true;$('vermsg').textContent=j.msg;status(j.msg);return}$('ovt').textContent='Atualizando…'}
  catch(e){$('ovt').textContent='Não consegui atualizar';$('ovp').textContent=e.message+'. Feche esta mensagem recarregando o app (F5) ou baixe a versão nova no GitHub.'}
 }
 $('upd-go').onclick=doUpdate;

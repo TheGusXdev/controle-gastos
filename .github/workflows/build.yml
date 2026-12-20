@@ -1,9 +1,9 @@
-name: Gerar executável do Windows
+name: Gerar apps do Windows e do Android
 
 on:
   push:
     branches: [main]
-    paths: ["gastos/**", "ControleGastos.py", "requirements.txt", "assets/**", "tests/**", ".github/workflows/build.yml"]
+    paths: ["gastos/**", "ControleGastos.py", "requirements.txt", "assets/**", "tests/**", "android-app/**", ".github/workflows/build.yml"]
   workflow_dispatch:
 
 permissions:
@@ -31,11 +31,6 @@ jobs:
         shell: bash
         run: echo 'VERSION = "v1.0.${{ github.run_number }}"' > gastos/_version.py
 
-      - name: Pegar o resumo da mudança
-        id: notas
-        shell: bash
-        run: echo "titulo=$(git log -1 --format=%s)" >> "$GITHUB_OUTPUT"
-
       - name: Gerar ControleGastos.exe
         run: >
           pyinstaller ControleGastos.py --name ControleGastos --onefile --windowed --noconfirm
@@ -56,6 +51,97 @@ jobs:
           name: ControleGastos-windows
           path: dist/ControleGastos.exe
 
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: android-app/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Testes
+        run: npm test
+
+      - name: Montar a tela e o projeto Android
+        env:
+          GASTOS_VERSION: v1.0.${{ github.run_number }}
+        run: |
+          npm run build
+          npx cap sync android
+
+      - name: Preparar a chave de assinatura
+        id: chave
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/gastos.jks"
+            echo "arquivo=$RUNNER_TEMP/gastos.jks" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            # Sem a chave não dá para publicar um .apk que atualize por cima; sai só o .exe
+            echo "::warning::Falta o segredo ANDROID_KEYSTORE_B64; esta versão sai sem o .apk"
+            echo "pular=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Sem a chave de assinatura: este .apk de teste usa a chave de depuração"
+          fi
+
+      - name: Gerar ControleGastos.apk
+        if: steps.chave.outputs.pular != '1'
+        working-directory: android-app/android
+        env:
+          GASTOS_VERSION_CODE: ${{ github.run_number }}
+          GASTOS_VERSION_NAME: v1.0.${{ github.run_number }}
+          ANDROID_KEYSTORE_FILE: ${{ steps.chave.outputs.arquivo }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/ControleGastos.apk"
+
+      - name: Conferir a assinatura
+        if: steps.chave.outputs.pular != '1'
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs "$GITHUB_WORKSPACE/ControleGastos.apk" | head -3
+
+      - uses: actions/upload-artifact@v4
+        if: steps.chave.outputs.pular != '1'
+        with:
+          name: ControleGastos-android
+          path: ControleGastos.apk
+
+  publicar:
+    needs: [windows, android]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pegar o resumo da mudança
+        id: notas
+        run: echo "titulo=$(git log -1 --format=%s)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
       - name: Publicar na página de downloads
         uses: softprops/action-gh-release@v2
         with:
@@ -63,9 +149,12 @@ jobs:
           name: Controle de gastos 1.0.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
           make_latest: true
-          files: dist/ControleGastos.exe
+          files: |
+            dist/ControleGastos.exe
+            dist/ControleGastos.apk
           body: |
             Novidades: ${{ steps.notas.outputs.titulo }}
 
             Baixe o **ControleGastos.exe** abaixo e dê dois cliques para abrir.
             Na primeira vez o Windows pode mostrar "O Windows protegeu o computador": clique em **Mais informações** e depois em **Executar assim mesmo**.
+            No celular Android, baixe o **ControleGastos.apk** e toque nele para instalar.

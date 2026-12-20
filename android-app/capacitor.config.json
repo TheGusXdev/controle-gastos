@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.thegusxdev.controlegastos",
+  "appName": "Controle de gastos",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#00463c"
+  }
+}
