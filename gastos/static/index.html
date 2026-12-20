@@ -25,7 +25,7 @@ header{background:var(--g2);color:#fff}
 .top h1{font-size:clamp(26px,4vw,36px)}
 nav{display:flex;gap:6px;flex-wrap:wrap}
 nav button,.chip{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid rgba(230,245,200,.35);background:transparent;color:#fff;cursor:pointer}
-nav button[aria-current=true],.chip[aria-current=true]{background:var(--lime);color:var(--g);border-color:var(--lime)}
+nav button[aria-current=true],.chip[aria-current=true]{background:var(--lime);color:var(--onl,var(--g));border-color:var(--lime)}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:18px 0 4px;scrollbar-width:thin}
 .chip{flex:none}
@@ -34,7 +34,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 @media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
 .lbl{font-size:15px;color:var(--lime);opacity:.9}
 .big{font:700 clamp(40px,7vw,64px)/1 "Inter Tight",sans-serif;margin:6px 0 10px;letter-spacing:-.01em}
-.tag{display:inline-block;font-weight:600;font-size:15px;padding:4px 12px;border-radius:14px;background:var(--lime);color:var(--g)}
+.tag{display:inline-block;font-weight:600;font-size:15px;padding:4px 12px;border-radius:14px;background:var(--lime);color:var(--onl,var(--g))}
 .tag.bad{background:var(--coral);color:#2a0a04}
 .sub{color:#cfe3d9;font-size:15px;margin-top:10px}
 .meters{display:grid;gap:16px}
@@ -76,8 +76,8 @@ form.add{display:grid;grid-template-columns:minmax(0,1fr) 7.2em 44px;gap:6px;mar
 form.add input{font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px;width:100%}
 form.add input.v{text-align:right}
 form.add button,.btn{min-height:44px;border:0;border-radius:8px;background:var(--g);color:#fff;font:600 20px Inter,sans-serif;cursor:pointer}
-:root[data-theme=dark] form.add button,:root[data-theme=dark] .btn{background:#0d6b5c}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) form.add button,:root:not([data-theme=light]) .btn{background:#0d6b5c}}
+:root[data-theme=dark] form.add button,:root[data-theme=dark] .btn{background:var(--btnd,#0d6b5c)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) form.add button,:root:not([data-theme=light]) .btn{background:var(--btnd,#0d6b5c)}}
 .btn{font-size:15px;padding:0 16px}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .btn.danger{background:transparent;color:var(--coral);border:1px solid var(--coral)}
@@ -111,8 +111,8 @@ dialog label{display:block;font-size:15px;margin:10px 0 4px}
 dialog input,dialog select{font:inherit;font-size:16px;width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink)}
 dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#10201c;color:#fff;padding:10px 12px 10px 18px;border-radius:12px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.3);z-index:5;font-size:15px}
-.toast button{background:var(--lime);color:var(--g);border:0;border-radius:8px;min-height:40px;padding:0 14px;font:600 15px Inter,sans-serif;cursor:pointer}
-.upd{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:var(--lime);color:var(--g);border-radius:12px;padding:10px 12px 10px 16px;margin-top:16px}
+.toast button{background:var(--lime);color:var(--onl,var(--g));border:0;border-radius:8px;min-height:40px;padding:0 14px;font:600 15px Inter,sans-serif;cursor:pointer}
+.upd{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:var(--lime);color:var(--onl,var(--g));border-radius:12px;padding:10px 12px 10px 16px;margin-top:16px}
 .upd .btn{background:var(--g)!important;color:#fff}
 .upd .btn.ghost{background:transparent!important;color:var(--g);border:1px solid var(--g)}
 .newv{background:var(--card);border-radius:10px;padding:12px 14px;margin-top:12px}
@@ -313,8 +313,20 @@ dialog.wide{max-width:min(94vw,640px);width:100%}
 .ferbox{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0 14px}
 .ferbox .bh b{font-size:17px}.ferbox .bh small{display:block;color:var(--mute);font-size:13px}
 .ferbox .fct small.mute{color:var(--mute);font-size:13px}
+.ferdist{border-top:1px dashed var(--line);margin-top:12px;padding-top:10px}.ferdist h4{margin:0 0 6px;font-size:15px}.ferdist .dgrp{margin-bottom:8px}.ferdist .dgrp>div{display:flex;justify-content:space-between;gap:10px;padding:3px 0}.ferdist .meta b.pos{color:var(--g)}.ferdist .meta b.neg{color:#c0392b}
 label.chk{display:flex!important;align-items:center;gap:8px;min-height:44px;margin-top:30px!important;color:var(--ink)!important;font-size:15px!important}
 label.chk input{width:20px!important;min-height:20px!important;height:20px}
+tr.det td{padding:0 6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:normal}
+tr.det summary{cursor:pointer;color:var(--ok);font-weight:600;font-size:14px}
+.dgrid{display:grid;gap:10px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin-top:8px}
+.dgrp b{display:block;font-size:13px;color:var(--mute);margin-bottom:2px}
+.dgrp div{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:2px 0;border-bottom:1px dashed var(--line)}
+.dgrp div span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.theme{display:flex;flex-direction:column;gap:6px;align-items:stretch;padding:8px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer;text-align:left}
+.theme[aria-pressed=true]{border-color:var(--ink)}
+.theme[aria-pressed=true]>span:last-child::before{content:"✓ "}
+.sw5{display:flex;height:28px;border-radius:7px;overflow:hidden;border:1px solid var(--line)}.sw5 i{flex:1}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -593,12 +605,14 @@ const catOf=p=>p.month?catMonth(ymOf(p)):{fix:0,var:0,by:{}};
 
 /* ---------- totals ---------- */
 // consolidated=true: a reserva conta só o que foi guardado de fato (Histórico)
+// Dinheiro das férias que só passa pelo mês (entra nas férias e é separado para os meses seguintes): não conta nas porcentagens
+const isTr=i=>/^(fer|fs\d|fr\d|fd)/.test(i.rid||'');
 function calc(p,consolidated){
- const t={rec:0,fix:0,var:0,res:0};
- for(const i of p.items){if(i.c==='res'&&consolidated&&!i.ok)continue;t[i.c]+=+i.v||0}
+ const t={rec:0,fix:0,var:0,res:0},tr={rec:0,fix:0,var:0,res:0};
+ for(const i of p.items){if(i.c==='res'&&consolidated&&!i.ok)continue;t[i.c]+=+i.v||0;if(isTr(i))tr[i.c]+=+i.v||0}
  const cm=catOf(p);t.fix+=cm.fix;t.var+=cm.var;t.cat=cm;
- t.out=t.fix+t.var+t.res;t.result=t.rec-t.out;
- const P=rulePct(p);t.P=P;t.minRes=t.rec*P.res;t.good=t.res>=t.minRes-0.004;
+ t.out=t.fix+t.var+t.res;t.result=t.rec-t.out;t.recB=Math.max(0,t.rec-tr.rec);t.fixB=Math.max(0,t.fix-tr.fix);t.varB=Math.max(0,t.var-tr.var);
+ const P=rulePct(p);t.P=P;t.minRes=t.recB*P.res;t.good=t.res>=t.minRes-0.004;
  return t;
 }
 const hasData=p=>p.items.length>0||(!!p.month&&(()=>{const c=catMonth(ymOf(p));return c.fix+c.var>0})());
@@ -624,7 +638,42 @@ function prevWithData(p){
 }
 
 /* ---------- colors ---------- */
+/* ---------- temas: 5 cores, da mais escura para a mais clara ---------- */
+const TEMAS={
+ 'original':['Verde original',['#00463c','#00463c','#0a7a4f','#e6f5c8','#ffffff']],
+ 'azul-marinho':['Azul marinho',['#0B1F3B','#123A63','#2F5D8C','#C9D6E5','#F2F5F8']],
+ 'cinza':['Cinza',['#0F172A','#4B5563','#9CA3AF','#E5E7EB','#FFFFFF']],
+ 'ardosia':['Ardósia',['#0B0F14','#24303E','#64748B','#CBD5E1','#F8FAFC']],
+ 'menta':['Menta',['#052E2B','#0F766E','#34D399','#A7F3D0','#ECFDF5']],
+ 'verde':['Verde',['#0E3B2E','#1F6F54','#5FB88A','#D7E7DD','#F6FBF7']],
+ 'areia':['Areia',['#3A2F2A','#7A6A5A','#C2B59B','#E8E1D4','#FAF7F1']],
+ 'cafe':['Café',['#1F1410','#4B2E24','#8B5E34','#D6C2AE','#F7F1EA']],
+ 'preto-amarelo':['Preto e amarelo',['#1A1A1A','#3A3A3A','#F2B705','#F6D365','#FFF3D6']],
+ 'indigo':['Índigo',['#141B3A','#2B3A8C','#7C83FD','#C7D2FE','#F5F6FF']],
+ 'petroleo':['Petróleo',['#061A24','#0B3A53','#0FA3B1','#B5E2FA','#F3FAFF']],
+ 'oceano':['Oceano e verde',['#082F49','#0E7490','#22C55E','#BAE6FD','#F0FDFF']],
+};
+const THEME_VARS=['--onl','--g','--g2','--lime','--bg','--card','--ink','--mute','--line','--btnd','--grid'];
+function applyTheme(id){
+ const st=document.documentElement.style,t=TEMAS[id];
+ for(const v of THEME_VARS)st.removeProperty(v);
+ if(!t||id==='original')return;
+ const [c0,c1,,c3,c4]=t[1],mix=(a,b,p)=>`color-mix(in srgb,${a} ${p}%,${b})`;
+ st.setProperty('--g',c1);st.setProperty('--onl',c0);
+ st.setProperty('--g2',`light-dark(${c0},${mix(c0,'#000',75)})`);
+ st.setProperty('--lime',c3);
+ st.setProperty('--bg',`light-dark(${c4},${mix(c0,'#000',60)})`);
+ st.setProperty('--card',`light-dark(${mix(c3,c4,35)},${mix(c0,c1,80)})`);
+ st.setProperty('--ink',`light-dark(${c0},${c4})`);
+ st.setProperty('--mute',`light-dark(${mix(c0,c4,70)},${mix(c3,c0,75)})`);
+ st.setProperty('--line',`light-dark(${mix(c0,c4,14)},${mix(c1,c0,55)})`);
+ st.setProperty('--grid',`light-dark(${mix(c0,c4,10)},${mix(c1,c0,45)})`);
+ st.setProperty('--btnd',c1);
+}
+try{applyTheme(localStorage.getItem('gastos-tema')||'original')}catch{}
+function setTheme(id){config.tema=id;applyTheme(id);try{localStorage.setItem('gastos-tema',id)}catch{}saveCfg();render()}
 function applyColors(){
+ applyTheme(config.tema||'original');try{localStorage.setItem('gastos-tema',config.tema||'original')}catch{}
  const st=document.documentElement.style;
  for(const k of Object.keys(DEF_COLORS)){
   const c=config.cores[k];
@@ -697,7 +746,7 @@ function renderMes(){
    <div class="big">${brl.format(t.result)}</div>
    ${has?`<span class="tag${t.good?'':' bad'}">${t.good?'Positivo: guardou o mínimo da reserva':'Negativo: não guardou o mínimo da reserva'}</span>`:`<span class="tag">Nada lançado neste ${p.month?'mês':'período'} ainda</span>`}
    <div class="sub">Receita ${brl.format(t.rec)} · Saídas ${brl.format(t.out)}${(!p.month||p.items.length)?` · <button class="chip mini" type="button" id="editp">${p.month?'Limpar mês':'Renomear ou excluir'}</button>`:''}</div></div>
-  <div class="meters">${meter('Despesa fixa (até '+pct(P.fix)+')',t.fix,t.rec*P.fix,t.rec)}${meter('Despesa variável (até '+pct(P.var)+')',t.var,t.rec*P.var,t.rec)}${meter('Reserva financeira (mínimo '+pct(P.res)+')',t.res,t.minRes,t.rec,true)}
+  <div class="meters">${meter('Despesa fixa (até '+pct(P.fix)+')',t.fixB,t.recB*P.fix,t.recB)}${meter('Despesa variável (até '+pct(P.var)+')',t.varB,t.recB*P.var,t.recB)}${meter('Reserva financeira (mínimo '+pct(P.res)+')',t.res,t.minRes,t.recB,true)}
   ${P.rule?`<div class="rulenote">Porcentagem personalizada: ${esc(ruleText(P.rule))}</div>`:''}</div></div>`;
  const grid=`<div class="grid">${CATS.map(c=>{
   const items=p.items.filter(i=>i.c===c.k);
@@ -705,7 +754,7 @@ function renderMes(){
   if(c.k==='rec')ml='Tudo o que entrou';
   else if(c.k==='res'){const g=t.minRes,d=g-t.res;ml=`${esc(c.s)} · mínimo ${brl.format(g)} · `+(d>0.004?`<span class="over">faltam ${brl.format(d)} para o mínimo</span>`:`<span class="good">mínimo atingido${d<-0.004?', '+brl.format(-d)+' a mais':''}</span>`);
    if(items.length){const ok=sum(items.filter(i=>i.ok));ml=`Planejado para guardar · já guardado ${brl.format(ok)} de ${brl.format(t.res)}<br>`+ml}}
-  else{const g=t.rec*P[c.k],d=g-t[c.k];ml=`${esc(c.s)} · limite ${brl.format(g)} · `+(d>=0?`sobra ${brl.format(d)}`:`<span class="over">passou ${brl.format(-d)}</span>`);
+  else{const g=t.recB*P[c.k],d=g-(c.k==="fix"?t.fixB:c.k==="var"?t.varB:t[c.k]);ml=`${esc(c.s)} · limite ${brl.format(g)} · `+(d>=0?`sobra ${brl.format(d)}`:`<span class="over">passou ${brl.format(-d)}</span>`);
    extra=sortedCats().filter(x=>t.cat.by[x.id]?.[c.k]>0).map(x=>catRow(x,t.cat.by[x.id],c.k)).join('')}
   return listHTML(c.n,c.s||'Ex.: Salário',items,t[c.k],ml,c.k,extra)}).join('')}</div>`;
  $('body').innerHTML=`<div class="layout">${pickHTML(p,monthBadge)}
@@ -795,6 +844,8 @@ function renderCfg(){
  $('hd').innerHTML=`<div class="hero" style="grid-template-columns:minmax(0,1fr)"><div><div class="lbl">Configurações</div><div class="big" style="font-size:clamp(34px,5vw,48px)">Cores, porcentagens e atualizações</div></div></div>`;
  $('body').innerHTML=`<div class="cfg">
  ${PLAT==='android'?'<section class="card" id="sycard">'+syncCard()+'</section>':''}
+ <section class="card"><h2>Tema</h2><p class="meta">Muda as cores do app inteiro. As cores dos cards e das categorias continuam as suas.</p>
+  <div class="themes">${Object.entries(TEMAS).map(([id,[n,c]])=>`<button type="button" class="theme" data-tema="${id}" aria-pressed="${(config.tema||'original')===id}"><span class="sw5">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span><span>${n}</span></button>`).join('')}</div></section>
  <section class="card"><h2>Cores dos cards</h2><p class="meta">Escolha a cor de cada categoria principal. As categorias de dívidas têm cor própria, escolhida na aba Categorias.</p>
   <div class="colors">${Object.keys(DEF_COLORS).map(k=>`<label class="colr"><input type="color" id="col-${k}" data-col="${k}" value="${esc(isHex(config.cores[k])?config.cores[k]:DEF_COLORS[k])}"><span>${COLOR_NAMES[k]}</span></label>`).join('')}</div>
   <button class="btn ghost" type="button" id="col-reset">Voltar às cores padrão</button></section>
@@ -907,8 +958,17 @@ document.addEventListener('click',e=>{
  if(b.dataset.fersep){const f=(config.ferias||[]).find(x=>x.id===b.dataset.fersep);if(f)ferSeparate(f,b.dataset.mode);return}
  if(b.id==='sl-rep')return replaceSalary(+$('sl-ry').value,+$('sl-rm').value);
  if(b.id==='sl-del'){const old=config.salario;delete config.salario;saveCfg();refreshSalary();render();showUndo('Salário removido dos próximos meses',()=>{config.salario=old;saveCfg();refreshSalary();render()});return}
+ if(b.dataset.fere){const f=(config.ferias||[]).find(x=>x.id===b.dataset.fere);if(!f)return;
+  $('fe-id').value=f.id;$('fe-dia').value=f.d1||1;$('fe-mes').value=f.ini.slice(5);$('fe-ano').value=f.ini.slice(0,4);$('fe-q').value=f.vender?Math.min(20,f.dias):f.dias;$('fe-v').checked=!!f.vender;
+  const m=document.querySelector(`input[name=fe-m][value=${f.modo==='liquido'?'liquido':'calc'}]`);if(m)m.checked=true;$('fe-l').value=f.liquido?num.format(f.liquido):'';rendaToggle();
+  $('fe-t').textContent=`Editar férias de ${ferDates(f).de}`;$('fe-ok').textContent='Salvar alterações';$('fe-cancel').hidden=false;$('fe-dia').focus();$('ferf').scrollIntoView({block:'center'});return}
+ if(b.id==='fe-cancel'){render();return}
  if(b.dataset.ferl){const f=(config.ferias||[]).find(x=>x.id===b.dataset.ferl);if(f)launchFer(f);return}
- if(b.dataset.ferx){const l=config.ferias||[],ix=l.findIndex(x=>x.id===b.dataset.ferx);if(ix<0)return;const [f]=l.splice(ix,1);saveCfg();refreshSalary();render();showUndo('Férias excluídas (a aba continua)',()=>{l.splice(ix,0,f);saveCfg();refreshSalary();render()});return}
+ if(b.dataset.ferdx){const f=(config.ferias||[]).find(x=>x.id===b.dataset.ferdx),p=f&&ferTab(f);if(!p)return;const ix=p.items.findIndex(i=>i.id===b.dataset.item);if(ix<0)return;const [it]=p.items.splice(ix,1);savePeriod(p);render();
+  showUndo(`${brl.format(+it.v||0)} tirado da distribuição`,()=>{p.items.splice(ix,0,it);savePeriod(p);render()});return}
+ if(b.dataset.ferx){const l=config.ferias||[],ix=l.findIndex(x=>x.id===b.dataset.ferx);if(ix<0)return;const [f]=l.splice(ix,1);
+  const back=[];for(const p of Object.values(periods)){const keep=p.items.filter(i=>!ferMine(f,i)&&!(/^fr\d/.test(i.rid||'')&&i.rid.endsWith(f.id)));if(keep.length!==p.items.length){back.push([p,p.items]);p.items=keep;savePeriod(p)}}
+  saveCfg();refreshSalary();render();showUndo('Férias excluídas e tiradas dos meses',()=>{l.splice(ix,0,f);for(const [p,it] of back){p.items=it;savePeriod(p)}saveCfg();refreshSalary();render()});return}
  if(b.dataset.editatr)return openAtr(atr().find(a=>a.id===b.dataset.editatr));
  if(b.dataset.atrpay){const a=atr().find(x=>x.id===b.dataset.id);if(a)closeAtr(a,b.dataset.atrpay);return}
  if(b.dataset.editrec)return openRec((config.recorrentes||[]).find(r=>r.id===b.dataset.editrec));
@@ -917,6 +977,7 @@ document.addEventListener('click',e=>{
  if(b.id==='al-go')return setView('plan');
  if(b.id==='sm-clear'){simState=null;render();return}
  if(b.id==='t-imp')return $('file').click();
+ if(b.dataset.tema)return setTheme(b.dataset.tema);
  if(b.id==='col-reset'){config.cores={};applyColors();saveCfg();render();return}
  if(b.dataset.delrule){const ix=config.regras.findIndex(r=>r.id===b.dataset.delrule);if(ix<0)return;const [r]=config.regras.splice(ix,1);saveCfg();render();showUndo('Regra excluída',()=>{config.regras.splice(ix,0,r);saveCfg();render()});return}
  if(b.id==='ab-check')return checkUpdate();
@@ -1109,7 +1170,7 @@ const recFuture=rid=>Object.values(periods).filter(p=>p.month&&ymOf(p)>=realYm&&
 const sortedBoxes=()=>[...cx.caixas].sort((a,b)=>a.ord-b.ord);
 function fixCost(){
  // Média da despesa fixa (com as categorias) dos últimos 3 meses com lançamentos
- const out=[];for(let y=TY,m=TM,n=0;n<24&&out.length<3;n++,m--){if(m<1){m=12;y--}const p=periods[mid(y,m)];if(p&&p.items.length){const t=calc(p);if(t.fix>0)out.push(t.fix)}}
+ const out=[];for(let y=TY,m=TM,n=0;n<24&&out.length<3;n++,m--){if(m<1){m=12;y--}const p=periods[mid(y,m)];if(p&&p.items.length){const t=calc(p);if(t.fixB>0)out.push(t.fixB)}}
  return out.length?r2(out.reduce((a,b)=>a+b,0)/out.length):0;
 }
 const boxGoal=(b,fc)=>b.meses?r2(b.meses*fc):(+b.alvo||0);
@@ -1261,7 +1322,7 @@ function duesHTML(ym,title){
 
 /* ---------- previsão dos próximos meses ---------- */
 function avgRec(){
- const v=[];for(let k=0;k<6&&v.length<3;k++){const p=pOf(addYm(realYm,-k));const r=sum(p.items.filter(i=>i.c==='rec'));if(r>0)v.push(r)}
+ const v=[];for(let k=0;k<6&&v.length<3;k++){const p=pOf(addYm(realYm,-k));const r=sum(p.items.filter(i=>i.c==='rec'&&!isTr(i)));if(r>0)v.push(r)}
  return v.length?r2(v.reduce((a,b)=>a+b,0)/v.length):0;
 }
 function forecast(n,sim){
@@ -1272,7 +1333,7 @@ function forecast(n,sim){
   let rec=of('rec'),est=false;if(rec<=0&&ar>0){rec=ar;est=true}
   const fix=r2(of('fix')+cm.fix),vr=r2(of('var')+cm.var);
   let s=0;if(sim){const d=diffYm(sim.start,ym);if(d>=0&&d<sim.n)s=parcel(sim,d+1)}
-  const minRes=r2(rec*rulePct(p).res),livre=r2(rec-fix-vr-s-minRes);
+  const minRes=r2(Math.max(0,rec-sum(p.items.filter(i=>i.c==='rec'&&isTr(i))))*rulePct(p).res),livre=r2(rec-fix-vr-s-minRes);
   return {ym,rec,est,fix,var:vr,sim:s,minRes,livre};
  });
 }
@@ -1303,8 +1364,8 @@ function diagnose(p){
  if(t.rec<=0)out.push({cls:'warn',txt:'Lance a receita do mês para o diagnóstico ficar completo.'});
  else{
   out.push(t.good?{cls:'ok',txt:`✓ Guardou o mínimo da reserva (${brl.format(t.minRes)}).`}:{cls:'bad',txt:`⚠ Faltam ${brl.format(t.minRes-t.res)} para o mínimo da reserva.`});
-  const fp=t.fix/t.rec;out.push(fp>P.fix+0.005?{cls:'bad',txt:`⚠ Despesa fixa em ${pct(fp)} da receita (limite ${pct(P.fix)}). Contas fixas altas tiram sua folga todo mês.`}:{cls:'ok',txt:`✓ Despesa fixa em ${pct(fp)} da receita, dentro do limite de ${pct(P.fix)}.`});
-  const vp=t.var/t.rec;if(vp>P.var+0.005)out.push({cls:'bad',txt:`⚠ Despesa variável em ${pct(vp)} da receita (limite ${pct(P.var)}).`});
+  const fp=t.fixB/(t.recB||t.rec);out.push(fp>P.fix+0.005?{cls:'bad',txt:`⚠ Despesa fixa em ${pct(fp)} da receita (limite ${pct(P.fix)}). Contas fixas altas tiram sua folga todo mês.`}:{cls:'ok',txt:`✓ Despesa fixa em ${pct(fp)} da receita, dentro do limite de ${pct(P.fix)}.`});
+  const vp=t.varB/(t.recB||t.rec);if(vp>P.var+0.005)out.push({cls:'bad',txt:`⚠ Despesa variável em ${pct(vp)} da receita (limite ${pct(P.var)}).`});
   for(const c of sortedCats()){const e=t.cat.by[c.id];const v=e?e.fix+e.var:0;if(v/t.rec>=0.15)out.push({cls:v/t.rec>=0.3?'bad':'warn',txt:`${v/t.rec>=0.3?'⚠':'●'} ${esc(c.name)} consome ${pct(v/t.rec)} da receita (${brl.format(v)}).`})}
  }
  if(p.month){
@@ -1474,7 +1535,8 @@ function ferDates(f){
  const d1=f.d1||1,dg=f.vender?Math.min(20,f.dias):f.dias,ml=mlen(f.ini),m1=Math.min(dg,ml-d1+1),m2=dg-m1;
  const st=new Date(+f.ini.slice(0,4),+f.ini.slice(5)-1,d1),en=new Date(st.getTime()+(dg-1)*864e5);
  const dd=d=>`${pad2(d.getDate())}/${pad2(d.getMonth()+1)}`;
- return {d1,dg,m1,m2,de:dd(st),ate:dd(en),payDay:dd(new Date(st.getTime()-2*864e5))};
+ const pd=new Date(st.getTime()-2*864e5);
+ return {d1,dg,m1,m2,de:dd(st),ate:dd(en),payDay:dd(pd),payYm:`${pd.getFullYear()}-${pad2(pd.getMonth()+1)}`};
 }
 function calcFer(f){
  const s=sal(),D=ferDates(f),{dg,m1,m2}=D,pay=addYm(f.ini,1),pay2=addYm(f.ini,2);
@@ -1542,26 +1604,33 @@ function removeInv(v){
 }
 function ferPlan(f){
  // Meses afetados pelas férias: quanto entra, quanto sai e quanto falta cobrir com o dinheiro das férias
- const F=calcFer(f),months=[F.pay,...(F.m2?[F.pay2]:[])].map(ym=>{
-  const p=pOf(ym),virt=recDue(p),cm=catMonth(ym),of=c=>sum(p.items.filter(i=>i.c===c))+sum(virt.filter(r=>r.k===c));
-  const sr=salRec(ym,true),hasSalIt=p.items.some(isSalItem);
-  let rec=of('rec');if(sr&&hasSalIt){const it=p.items.find(isSalItem);rec+=sr.v-(+it.v||0)} // usa o salário menor mesmo se o mês já tinha o cheio
-  const out=r2(of('fix')+of('var')+of('res')+cm.fix+cm.var);rec=r2(rec);
+ const F=calcFer(f),months=[F.pay,F.pay2].map(ym=>{
+  const p=pOf(ym),sr=salRec(ym,true);
+  // Lista do mês: itens lançados + recorrentes que ainda vão entrar + parcelas das categorias
+  const L=[...p.items.map(i=>({c:i.c,d:i.d||'Sem descrição',v:+i.v||0,sal:isSalItem(i)})),...recDue(p).map(r=>({c:r.k,d:r.d,v:r.v,sal:r.id==='salario'}))];
+  for(const x of L)if(x.sal&&sr){x.v=sr.v;x.d=sr.d} // usa o salário menor mesmo se o mês já tinha o cheio
+  const cm=catMonth(ym);for(const c of sortedCats()){const e=cm.by[c.id];if(e&&e.fix>0)L.push({c:'fix',d:c.name,v:e.fix});if(e&&e.var>0)L.push({c:'var',d:c.name,v:e.var})}
+  const tot=c=>r2(L.filter(x=>x.c===c).reduce((t,x)=>t+x.v,0)),rec=tot('rec'),out=r2(tot('fix')+tot('var')+tot('res'));
   const sal=sr?sr.v:0;
-  return {ym,rec,out,falta:r2(Math.max(0,out-rec)),sal,dif:r2(Math.max(0,salLiq()-sal))};
+  return {ym,L,rec,out,falta:r2(Math.max(0,out-rec)),sal,dif:r2(Math.max(0,salLiq()-sal))};
  });
  const cover=r2(months.reduce((t,m)=>t+m.falta,0)),dif=r2(months.reduce((t,m)=>t+m.dif,0));
  const tab=ferTab(f),sep=tab?r2(sum(tab.items.filter(i=>/^fs\d/.test(i.rid||'')&&i.rid.endsWith(f.id)))):0;
- return {F,months,cover,dif:sep>=dif-0.004?0:dif,sep,sobra:r2(F.liq-cover-sep)};
+ const dist=tab?tab.items.filter(i=>i.rid==='fd'+f.id):[],dv=r2(sum(dist));
+ return {F,months,cover,dif:sep>=dif-0.004?0:dif,sep,dist,dv,sobra:r2(F.liq-cover-sep-dv),tab};
 }
-function ferTab(f){return Object.values(periods).find(p=>!p.month&&p.items.some(i=>i.rid==='fer'+f.id))}
+// Mês em que o dinheiro das férias foi lançado (o mês em que ele cai na conta)
+function ferTab(f){return Object.values(periods).find(p=>p.items.some(i=>i.rid==='fer'+f.id))}
+const ferMine=(f,i)=>i.rid==='fer'+f.id||i.rid==='fd'+f.id||(/^fs\d/.test(i.rid||'')&&i.rid.endsWith(f.id));
 function ferSeparate(f,mode){
- const P=ferPlan(f);if(mode==='dif')P.months.forEach(m=>{m.falta=m.dif});P.cover=r2(P.months.reduce((t,m)=>t+m.falta,0));P.sobra=r2(P.F.liq-P.cover);let tab=ferTab(f);if(!tab){launchFer(f,true);tab=ferTab(f)}if(!tab)return;
- const yms=P.months.map(m=>m.ym),back=[[tab,tab.items.slice()]];
- tab.items=tab.items.filter(i=>!/^fs\d/.test(i.rid||'')||!i.rid.endsWith(f.id));
- P.months.forEach((m,k)=>{if(m.falta>0)tab.items.push({id:uid(),c:'fix',d:`Separado para as contas de ${MES[+m.ym.slice(5)-1]}`,v:m.falta,rid:`fs${k}${f.id}`})});
+ let tab=ferTab(f);if(!tab){launchFer(f,true);tab=ferTab(f)}if(!tab)return;
+ // Começa do zero: tira o que já tinha sido separado antes de calcular de novo
+ const isFR=i=>/^f[rs]\d/.test(i.rid||'')&&i.rid.endsWith(f.id),F0=calcFer(f),yms=[F0.pay,F0.pay2],back=[];
+ for(const q of [tab,...yms.map(ym=>periods[mid(+ym.slice(0,4),+ym.slice(5))])])if(q&&!back.some(x=>x[0]===q)){back.push([q,q.items.slice()]);q.items=q.items.filter(i=>!isFR(i))}
+ const P=ferPlan(f);if(mode==='dif')P.months.forEach(m=>{m.falta=m.dif});P.cover=r2(P.months.reduce((t,m)=>t+m.falta,0));P.sobra=r2(P.F.liq-P.cover-P.dv);
+ P.months.forEach((m,k)=>{if(m.falta>0)tab.items.push({id:uid(),c:'fix',d:`Separado para ${MES[+m.ym.slice(5)-1]}`,v:m.falta,rid:`fs${k}${f.id}`})});
  savePeriod(tab);
- bulkYms(yms,(p,ym)=>{const k=yms.indexOf(ym),m=P.months[k],rid=`fr${k}${f.id}`;p.items=p.items.filter(i=>i.rid!==rid);if(m.falta>0)p.items.push({id:uid(),c:'rec',d:'Vem do dinheiro das férias',v:m.falta,rid});return true},
+ bulkYms(yms,(p,ym)=>{const k=yms.indexOf(ym),m=P.months[k],rid=`fr${k}${f.id}`;if(m.falta>0)p.items.push({id:uid(),c:'rec',d:'Vem do dinheiro das férias',v:m.falta,rid});return true},
   ()=>`${brl.format(P.cover)} das férias separados para ${P.months.map(m=>MES[+m.ym.slice(5)-1]).join(' e ')}. Sobra extra: ${brl.format(P.sobra)}`);
  const u=undo;undo=()=>{u();for(const [p,it] of back){p.items=it;savePeriod(p)}render()};
 }
@@ -1578,11 +1647,28 @@ function launch13(year){
  savePeriod(p);cur=p.id;openYears.add(year);setView('mes');status(`13º de ${year} lançado: ${brl.format(D.liq)} líquido. Agora distribua o valor nesta aba.`);
 }
 function launchFer(f,stay){
- const F=calcFer(f),y=+f.ini.slice(0,4),m=+f.ini.slice(5),name=`Férias ${MES[m-1]}`,rid='fer'+f.id;
- const p=extraTab(y,name,n=>n.trim().toLowerCase()===name.toLowerCase()||Object.values(periods).some(x=>x.name===n&&x.items.some(i=>i.rid===rid)));
+ // Lança o dinheiro das férias no mês em que ele cai na conta (2 dias antes de começar). Traz junto o que já foi separado e distribuído.
+ const F=calcFer(f),ym=F.payYm,rid='fer'+f.id,p=ensure(mid(+ym.slice(0,4),+ym.slice(5))),moved=[];
+ for(const q of Object.values(periods)){
+  if(q===p)continue;const n=q.items.length;moved.push(...q.items.filter(i=>ferMine(f,i)&&i.rid!==rid));q.items=q.items.filter(i=>!ferMine(f,i));
+  if(q.items.length!==n){if(!q.month&&!q.items.length){delete periods[q.id];del('periodos/'+q.id);if(cur===q.id)cur=p.id}else savePeriod(q)}
+ }
  p.items=p.items.filter(i=>i.rid!==rid);
  p.items.unshift({id:uid(),c:'rec',d:F.modo==='calc'?`Férias + 1/3${F.abono?' + abono':''} (líquido)`:'Férias (líquido)',v:F.liq,rid});
- savePeriod(p);refreshSalary();if(stay)return;cur=p.id;openYears.add(y);setView('mes');status(`Férias de ${ymLabel(f.ini)} lançadas: ${brl.format(F.liq)}. Agora distribua o valor nesta aba.`);
+ p.items.push(...moved);savePeriod(p);refreshSalary();if(stay)return;render();
+ status(`Férias lançadas em ${ymLabel(ym)} (caem na conta até ${F.payDay}): ${brl.format(F.liq)}. Distribua a sobra aqui no Planejamento.`);
+}
+function ferMigrate(){
+ // Versões antigas criavam uma aba “Férias …”: passa tudo dela para o mês do pagamento e tira a aba
+ let n=0;
+ for(const f of config.ferias||[]){
+  const t=Object.values(periods).find(p=>!p.month&&p.items.some(i=>i.rid==='fer'+f.id));if(!t)continue;
+  for(const i of t.items)if(!i.rid)i.rid='fd'+f.id; // o que você distribuiu na aba
+  const others=t.items.filter(i=>!ferMine(f,i));
+  if(others.length)continue; // tem outras coisas na aba: deixa como está
+  launchFer(f,true);n++;
+ }
+ return n;
 }
 const fmtLine=(parts)=>parts.filter(Boolean).join(' · ');
 function rendaHTML(){
@@ -1624,17 +1710,20 @@ function rendaHTML(){
   <p class="formmsg" id="inv-msg" role="alert"></p>
   <div class="acts"><button class="btn" type="submit">Adicionar e lançar</button></div></form></div>
  <div class="rcol full"><h3>Férias</h3>
-  ${fer.map(f=>{const P=ferPlan(f),F=P.F,N=salLiq(),tab=ferTab(f);return `<div class="ferbox">
+  ${fer.map(f=>{const P=ferPlan(f),F=P.F,N=salLiq(),tab=P.tab,pm=MES[+F.payYm.slice(5)-1];return `<div class="ferbox">
    <div class="bh"><div><b>${F.de} a ${F.ate} · ${F.dg} dias${f.vender?' + 10 vendidos':''}</b><small>${F.modo==='calc'?fmtLine([`férias ${brl.format(F.fv)}`,`1/3 ${brl.format(F.terco)}`,F.abono?`abono ${brl.format(F.abono)} (sem desconto)`:'',`INSS ${brl.format(F.inss)}`,`IR ${brl.format(F.ir)}`]):'valor líquido informado'}</small></div>
-    <small><button class="linkb" type="button" data-ferl="${esc(f.id)}">${tab?'Lançar de novo':'Lançar na aba'}</button> · <button class="linkb" type="button" data-ferx="${esc(f.id)}">Excluir</button></small></div>
+    <small><button class="linkb" type="button" data-fere="${esc(f.id)}">Editar</button> · <button class="linkb" type="button" data-ferl="${esc(f.id)}">${tab?'Lançar de novo':'Lançar em '+pm}</button> · <button class="linkb" type="button" data-ferx="${esc(f.id)}">Excluir</button></small></div>
    <table class="fct"><thead><tr><th scope="col">Quando</th><th scope="col">O que entra</th><th scope="col">Contas do mês</th><th scope="col">Falta cobrir</th></tr></thead><tbody>
-    <tr><th scope="row">Até ${F.payDay}</th><td>${brl.format(F.liq)} <small class="mute">férias${N?' ('+pct(F.liq/N)+' do salário)':''}</small></td><td class="mute">—</td><td class="mute">—</td></tr>
-    ${P.months.map((m,k)=>`<tr><th scope="row">${MES[+m.ym.slice(5)-1]} ${m.ym.slice(0,4)}</th><td>${brl.format(m.rec)} <small class="mute">salário ${brl.format(m.sal)}${N?' ('+(30-(k?F.m2:F.m1))+' dias)':''}</small></td><td>${brl.format(m.out)}</td><td class="${m.falta>0?'neg':'pos'}">${m.falta>0?brl.format(m.falta):'nada'}</td></tr>`).join('')}
+    <tr><th scope="row">${pm} ${F.payYm.slice(0,4)}<small class="mute" style="display:block;font-weight:400">até ${F.payDay}</small></th><td>${brl.format(F.liq)} <small class="mute">férias${N?' ('+pct(F.liq/N)+' do salário)':''}</small></td><td class="mute" colspan="2">${tab?'lançado em '+pm:'ainda não lançado no mês'}</td></tr>
+    ${P.months.map((m,k)=>{const dias=30-(k?F.m2:F.m1),grp=(c,t)=>{const l=m.L.filter(x=>x.c===c);return l.length?`<div class="dgrp"><b>${t}</b>${l.map(x=>`<div><span>${esc(x.d)}</span><span>${brl.format(x.v)}</span></div>`).join('')}</div>`:''};
+     return `<tr><th scope="row">${MES[+m.ym.slice(5)-1]} ${m.ym.slice(0,4)}</th><td>${brl.format(m.rec)} <small class="mute">salário ${brl.format(m.sal)}${dias<30?' ('+dias+' dias trabalhados)':''}</small></td><td>${brl.format(m.out)}</td><td class="${m.falta>0?'neg':'pos'}">${m.falta>0?brl.format(m.falta):'nada'}</td></tr>
+     <tr class="det"><td colspan="4"><details><summary>Ver as contas de ${MES[+m.ym.slice(5)-1]}</summary><div class="dgrid">${grp('rec','Entradas')}${grp('fix','Essenciais')}${grp('var','Variáveis')}${grp('res','Investimentos')}</div></details></td></tr>`}).join('')}
    </tbody></table>
-   <p class="verdict ${P.sobra>=0?'ok':'bad'}">${P.sep>0?`Já separado para esses meses: ${brl.format(P.sep)}. `:''}${P.cover>0?`Separe ${brl.format(P.cover)} das férias para as contas de ${P.months.filter(m=>m.falta>0).map(m=>MES[+m.ym.slice(5)-1]).join(' e ')}. `:(P.sep>0?'Com isso, as contas desses meses estão cobertas. ':'Os salários desses meses cobrem as contas. ')}${P.sobra>=0?`Sobra extra: <b>${brl.format(P.sobra)}</b>.`:`Faltam ${brl.format(-P.sobra)} mesmo usando todo o dinheiro das férias.`}</p>
+   <p class="verdict ${P.sobra>=0?'ok':'bad'}">${P.sep>0?`Já separado para esses meses: ${brl.format(P.sep)}. `:''}${P.dv>0?`Já distribuído: ${brl.format(P.dv)}. `:''}${P.cover>0?`Separe ${brl.format(P.cover)} das férias para as contas de ${P.months.filter(m=>m.falta>0).map(m=>MES[+m.ym.slice(5)-1]).join(' e ')}. `:(P.sep>0?'Com isso, as contas desses meses estão cobertas. ':'Os salários desses meses cobrem as contas. ')}${P.sobra>=0?`Sobra extra: <b>${brl.format(P.sobra)}</b>.`:`Faltam ${brl.format(-P.sobra)} mesmo usando todo o dinheiro das férias.`}<br><small>Conta: férias ${brl.format(F.liq)}${P.sep?' − já separado '+brl.format(P.sep):''}${P.dv?' − já distribuído '+brl.format(P.dv):''}${P.cover?' − ainda falta cobrir '+brl.format(P.cover):''} = ${brl.format(P.sobra)}</small></p>
    ${P.dif>0?`<p class="meta">Nesses meses o salário vem ${brl.format(P.dif)} menor que o normal, porque esses dias foram pagos adiantados nas férias.</p>`:''}
-   ${P.cover>0||P.dif>0?`<div class="acts">${P.cover>0?`<button class="btn" type="button" data-fersep="${esc(f.id)}" data-mode="falta">Separar ${brl.format(P.cover)} para as contas</button>`:''}${P.dif>0?`<button class="btn ghost" type="button" data-fersep="${esc(f.id)}" data-mode="dif">Separar ${brl.format(P.dif)} e manter o salário normal</button>`:''}</div><p class="meta">Tira o valor da aba das férias e coloca como receita “Vem do dinheiro das férias” em cada mês. Depois distribua a sobra na aba das férias.</p>`:''}</div>`}).join('')}
-  <form id="ferf">
+   ${P.cover>0||P.dif>0?`<div class="acts">${P.cover>0?`<button class="btn" type="button" data-fersep="${esc(f.id)}" data-mode="falta">Separar ${brl.format(P.cover)} para as contas</button>`:''}${P.dif>0?`<button class="btn ghost" type="button" data-fersep="${esc(f.id)}" data-mode="dif">Separar ${brl.format(P.dif)} e manter o salário normal</button>`:''}</div><p class="meta">Tira o valor do mês em que as férias caem na conta e coloca como receita “Vem do dinheiro das férias” em cada mês. Depois distribua a sobra logo abaixo.</p>`:''}
+   ${ferDistHTML(f,P)}</div>`}).join('')}
+  <form id="ferf"><h3 class="h3" id="fe-t" style="margin-top:4px">Adicionar férias</h3><input type="hidden" id="fe-id">
    <div class="three"><div><label for="fe-dia">Começam no dia</label><input id="fe-dia" type="number" min="1" max="31" value="1"></div>
     <div style="grid-column:span 2"><label for="fe-mes">Mês e ano</label><div class="ympick"><select id="fe-mes" aria-label="Mês">${MES.map((n,k)=>`<option value="${pad2(k+1)}"${k+1===TM?' selected':''}>${n}</option>`).join('')}</select><select id="fe-ano" aria-label="Ano">${years().map(yy=>`<option${yy===TY?' selected':''}>${yy}</option>`).join('')}</select></div></div></div>
    <div class="two"><div><label for="fe-q">Dias de descanso</label><input id="fe-q" type="number" min="5" max="30" value="30"></div>
@@ -1642,7 +1731,7 @@ function rendaHTML(){
    ${segR('fe-m',hasBruto()?'calc':'liquido',[['calc','Calcular pelo bruto'],['liquido','Informo o líquido']])}
    <div data-fe="liquido"${hasBruto()?' hidden':''}><label for="fe-l">Valor líquido das férias</label><input id="fe-l" inputmode="decimal" placeholder="0,00"></div>
    <p class="formmsg" id="fe-msg" role="alert"></p>
-   <div class="acts"><button class="btn" type="submit">Adicionar férias</button></div></form></div>
+   <div class="acts"><button class="btn" type="submit" id="fe-ok">Adicionar férias</button><button class="btn ghost" type="button" id="fe-cancel" hidden>Cancelar edição</button></div></form></div>
  </div>
  <p class="meta">Cálculo estimado com as tabelas de INSS e IR de 2026, com a isenção de IR até R$ 5.000. Horas extras, adicionais e outros descontos mudam o valor. Depois de lançar, a aba do 13º ou das férias mostra o valor recebido, e você distribui entre caixas, dívidas e gastos.</p>`;
 }
@@ -1676,35 +1765,54 @@ document.addEventListener('submit',e=>{
   const ini=`${$('fe-ano').value}-${$('fe-mes').value}`,modo=document.querySelector('input[name=fe-m]:checked').value,msg=t=>{$('fe-msg').textContent=t};
   const d1=Math.max(1,Math.min(mlen(ini),parseInt($('fe-dia').value)||1)),q=Math.max(5,Math.min(30,parseInt($('fe-q').value)||30)),vend=$('fe-v').checked;
   if(vend&&q>20){msg('Vendendo 10 dias, sobram no máximo 20 dias de descanso.');return $('fe-q').focus()}
-  const fe={id:'f'+uid(),ini,d1,dias:q,vender:vend,modo};
+  const old=(config.ferias||[]).find(x=>x.id===$('fe-id').value),fe={id:old?old.id:'f'+uid(),ini,d1,dias:q,vender:vend,modo};
   if(modo==='liquido'){fe.liquido=P('fe-l');if(!fe.liquido){msg('Coloque o valor líquido que você vai receber nas férias (está no aviso de férias ou no holerite).');return $('fe-l').focus()}}
   else if(!hasBruto()){msg('Para calcular, salve antes o salário bruto no card Salário, ou escolha “Informo o líquido”.');return}
-  config.ferias=[...(config.ferias||[]),fe];saveCfg();refreshSalary();render();status(`Férias de ${ferDates(fe).de} a ${ferDates(fe).ate} adicionadas. Veja abaixo quanto entra em cada mês.`);return}
+  if(old){
+   // Editou: tira o que já tinha sido separado nos meses (separe de novo com as datas novas)
+   for(const p of Object.values(periods)){const n=p.items.length;p.items=p.items.filter(i=>!(/^f[rs]\d/.test(i.rid||'')&&i.rid.endsWith(old.id)));if(p.items.length!==n)savePeriod(p)}
+   config.ferias=config.ferias.map(x=>x===old?fe:x);saveCfg();launchFer(fe,true);render();status(`Férias atualizadas: ${ferDates(fe).de} a ${ferDates(fe).ate}.`);return}
+  config.ferias=[...(config.ferias||[]),fe];saveCfg();launchFer(fe,true);render();status(`Férias de ${ferDates(fe).de} a ${ferDates(fe).ate} adicionadas e lançadas em ${ymLabel(ferDates(fe).payYm)}. Veja abaixo quanto entra em cada mês.`);return}
 },true);
 
 /* ---------- distribuir o 13º ou as férias (dentro da aba) ---------- */
 const isExtraPay=p=>p&&!p.month&&p.items.some(i=>/^(d13|fer)/.test(i.rid||''));
 function distHTML(p){
- const t=calc(p),open=atr().filter(a=>a.status==='aberta'),boxesL=sortedBoxes();
+ const t=calc(p);
  return `<section class="dist"><div class="lh"><h2>Distribuir ${esc(p.name)}</h2><span class="tot">Sobra ${brl.format(t.result)}</span></div>
  <p class="meta">Recebido ${brl.format(t.rec)} · já distribuído ${brl.format(t.out)}. Escolha para onde vai cada parte: o valor entra na lista certa desta aba.</p>
- <form id="distf" class="simf"><label style="flex:2 1 220px"><span>Para onde</span><select id="ds-to">
+ ${distForm(p.id,'')}</section>`;
+}
+function ferDistHTML(f,P){
+ const F=P.F,pm=MES[+F.payYm.slice(5)-1],mt=P.tab?calc(P.tab):null;
+ return `<div class="ferdist"><h4>Distribuir a sobra das férias</h4>
+  ${P.dist.length?`<div class="dgrp">${P.dist.map(i=>`<div><span>${esc(i.d||'Sem descrição')} <small class="mute">${{res:'guardar',fix:'essencial',var:'variável'}[i.c]||''}</small></span><span>${brl.format(+i.v||0)} <button class="linkb" type="button" data-ferdx="${esc(f.id)}" data-item="${esc(i.id)}" aria-label="Tirar ${esc(i.d||'item')}">tirar</button></span></div>`).join('')}</div>`:''}
+  ${distForm(F.payYm,f.id)}
+  <p class="meta">Cada parte entra em ${pm} ${F.payYm.slice(0,4)}, o mês em que as férias caem na conta.${mt?` Com tudo o que está lançado, ${pm} fica com sobra de <b class="${mt.result>=0?'pos':'neg'}">${brl.format(mt.result)}</b>.`:` Aperte “Lançar em ${pm}” para o dinheiro aparecer no mês.`}</p></div>`;
+}
+function distForm(target,fer){
+ const open=atr().filter(a=>a.status==='aberta'),boxesL=sortedBoxes(),k=fer?'-'+fer:'';
+ return `<form class="simf distf" data-to="${esc(target)}" data-fer="${esc(fer)}"><label style="flex:2 1 220px"><span>Para onde</span><select class="ds-to" id="ds-to${k}">
   ${boxesL.map(b=>`<option value="cx:${esc(b.id)}">Guardar na caixa ${esc(b.name)}</option>`).join('')}
   ${open.map(a=>`<option value="at:${esc(a.id)}">Pagar dívida atrasada: ${esc(a.credor)}${a.avista?' (à vista '+brl.format(a.avista)+')':''}</option>`).join('')}
   <option value="fix">Gasto essencial</option><option value="var">Gasto variável (ex.: viagem, presentes)</option></select></label>
-  <label><span>Descrição</span><input id="ds-d" maxlength="60" placeholder="Opcional"></label>
-  <label><span>Valor</span><input id="ds-v" inputmode="decimal" placeholder="0,00"></label>
-  <button class="btn" type="submit">Distribuir</button></form></section>`;
+  <label><span>Descrição</span><input class="ds-d" id="ds-d${k}" maxlength="60" placeholder="Opcional"></label>
+  <label><span>Valor</span><input class="ds-v" id="ds-v${k}" inputmode="decimal" placeholder="0,00"></label>
+  <button class="btn" type="submit">Distribuir</button></form>`;
 }
-document.addEventListener('change',e=>{if(e.target.id!=='ds-to')return;const v=e.target.value;if(v.startsWith('at:')){const a=atr().find(x=>x.id===v.slice(3));if(a){$('ds-v').value=num.format(a.avista||a.original);$('ds-d').value='Dívida: '+a.credor}}});
+document.addEventListener('change',e=>{if(!e.target.classList.contains('ds-to'))return;const fm=e.target.form,v=e.target.value;if(v.startsWith('at:')){const a=atr().find(x=>x.id===v.slice(3));if(a){fm.querySelector('.ds-v').value=num.format(a.avista||a.original);fm.querySelector('.ds-d').value='Dívida: '+a.credor}}});
 document.addEventListener('submit',e=>{
- if(e.target.id!=='distf')return;e.preventDefault();e.stopPropagation();
- const p=ensure(cur),to=$('ds-to').value,v=parse($('ds-v').value);if(isNaN(v)||v<=0)return $('ds-v').focus();
- let d=$('ds-d').value.trim(),it;
+ const fm=e.target;if(!fm.classList.contains('distf'))return;e.preventDefault();e.stopPropagation();
+ const tg=fm.dataset.to,fer=fm.dataset.fer,f=fer&&(config.ferias||[]).find(x=>x.id===fer);
+ if(f&&!ferTab(f))launchFer(f,true);
+ const p=f?ferTab(f):ensure(/^\d{4}-\d{2}$/.test(tg)?mid(+tg.slice(0,4),+tg.slice(5)):tg);if(!p)return;
+ const to=fm.querySelector('.ds-to').value,vi=fm.querySelector('.ds-v'),v=parse(vi.value);if(isNaN(v)||v<=0)return vi.focus();
+ let d=fm.querySelector('.ds-d').value.trim(),it;
  if(to.startsWith('cx:')){const b=cx.caixas.find(x=>x.id===to.slice(3));it={id:uid(),c:'res',d:d||('Caixa '+(b?b.name:'')),v,cx:to.slice(3)}}
  else if(to.startsWith('at:')){const a=atr().find(x=>x.id===to.slice(3));it={id:uid(),c:'fix',d:d||('Dívida: '+(a?a.credor:'')),v}}
  else it={id:uid(),c:to,d,v};
- p.items.push(it);savePeriod(p);render();status(`${brl.format(v)} distribuído.`);
+ if(f)it.rid='fd'+f.id;
+ p.items.push(it);savePeriod(p);render();status(`${brl.format(v)} distribuído${f?' em '+ymLabel(ymOf(p)):''}.`);
 },true);
 
 /* ---------- aba Planejamento ---------- */
@@ -1733,7 +1841,7 @@ function fromServer(d){
  cx={items:(d.caixinha?.items||[]).map(i=>({...i})),meta:+d.caixinha?.meta||0,caixas:(d.caixinha?.caixas||[]).map(b=>({...b}))};
  anos=(d.anos||[]).map(Number);
  cats={};for(const [id,c] of Object.entries(d.categorias||{}))cats[id]={id,name:String(c.name||'Categoria'),color:isHex(c.color)?c.color:'#7a5af8',ord:+c.ord||0,compras:(c.compras||[]).map(x=>({...x})),...(c.venc?{venc:+c.venc}:{}),...(c.teto?{teto:+c.teto}:{}),...(c.pagos?{pagos:[...c.pagos]}:{})};
- const cf=d.config||{};config={cores:{...(cf.cores||{})},padrao:{fix:50,var:30,res:20,...(cf.padrao||{})},regras:(cf.regras||[]).map(r=>({...r})),recorrentes:(cf.recorrentes||[]).map(r=>({...r})),atrasadas:(cf.atrasadas||[]).map(a=>({...a})),...(cf.salario?{salario:{...cf.salario}}:{}),...(cf.decimo?{decimo:{...cf.decimo}}:{}),...(cf.invest?{invest:{...cf.invest}}:{}),investimentos:(cf.investimentos||[]).map(v=>({...v})),ferias:(cf.ferias||[]).map(f=>({...f}))};
+ const cf=d.config||{};config={cores:{...(cf.cores||{})},padrao:{fix:50,var:30,res:20,...(cf.padrao||{})},regras:(cf.regras||[]).map(r=>({...r})),recorrentes:(cf.recorrentes||[]).map(r=>({...r})),atrasadas:(cf.atrasadas||[]).map(a=>({...a})),...(cf.salario?{salario:{...cf.salario}}:{}),...(cf.decimo?{decimo:{...cf.decimo}}:{}),...(cf.invest?{invest:{...cf.invest}}:{}),...(cf.tema?{tema:cf.tema}:{}),investimentos:(cf.investimentos||[]).map(v=>({...v})),ferias:(cf.ferias||[]).map(f=>({...f}))};
  applyColors();
 }
 async function boot(){
@@ -1754,6 +1862,7 @@ async function boot(){
  if(view==='meta')view='cx';if(!['mes','cx','cat','plan','hist','cfg'].includes(view))view='mes';
  ensureBoxes();applyRec(pOf(realYm));
  if(config.invest&&!invs().length){invs().push({id:'i'+uid(),name:'Investimento padrão',modo:config.invest.modo,v:config.invest.v,de:realYm,meses:13-TM});delete config.invest;saveCfg()}
+ ferMigrate();if(!get(cur))cur=mid(TY,TM);
  for(const b of document.querySelectorAll('nav button[data-v]'))b.setAttribute('aria-current',b.dataset.v===view);
  loaded=true;render();
  if(!Object.keys(periods).length&&!cx.items.length)status(PLAT==='android'?'Dica: em Configurações › Sincronizar com o PC você traz os dados que já estão no computador.':'Dica: em Configurações › Importar planilha você traz os dados da sua planilha de gastos.');

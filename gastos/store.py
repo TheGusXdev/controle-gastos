@@ -264,6 +264,7 @@ def clean_config(c: dict) -> dict:
     padrao = {k: max(0.0, min(100.0, _num(pad.get(k, d)))) for k, d in (("fix", 50), ("var", 30), ("res", 20))}
     return {"cores": {k: cores[k] for k in COLOR_KEYS if _HEX.match(str(cores.get(k) or ""))},
             "padrao": padrao, "regras": regras, "recorrentes": clean_recorrentes(c.get("recorrentes")),
+            **({"tema": str(c["tema"])} if re.match(r"^[a-z0-9-]{1,30}$", str(c.get("tema") or "")) else {}),
             "atrasadas": clean_atrasadas(c.get("atrasadas")),
             **clean_renda(c)}
 

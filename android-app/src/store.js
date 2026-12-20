@@ -197,7 +197,7 @@ export function cleanConfig(c) {
   for (const [k, d] of [['fix', 50], ['var', 30], ['res', 20]]) padrao[k] = pct(k in pad ? pad[k] : d);
   const outCores = {};
   for (const k of COLOR_KEYS) if (HEX.test(str(cores[k]))) outCores[k] = cores[k];
-  return { ...extra(c, ['cores', 'padrao', 'regras', 'recorrentes', 'atrasadas', 'salario', 'decimo', 'ferias', 'invest', 'investimentos']), cores: outCores, padrao, regras, recorrentes: cleanRecorrentes(c.recorrentes), atrasadas: cleanAtrasadas(c.atrasadas), ...cleanRenda(c) };
+  return { ...extra(c, ['cores', 'padrao', 'regras', 'recorrentes', 'atrasadas', 'salario', 'decimo', 'ferias', 'invest', 'investimentos', 'tema']), cores: outCores, padrao, regras, recorrentes: cleanRecorrentes(c.recorrentes), atrasadas: cleanAtrasadas(c.atrasadas), ...(/^[a-z0-9-]{1,30}$/.test(str(c.tema)) ? { tema: str(c.tema) } : {}), ...cleanRenda(c) };
 }
 
 const intOr = (v, d) => { const n = int(v); return Number.isFinite(n) ? n : d; };
