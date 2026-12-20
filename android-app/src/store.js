@@ -67,13 +67,15 @@ export function cleanItems(items, cats) {
     let iid = str(i.id);
     if (!ID.test(iid) || seen.has(iid)) iid = newId();
     seen.add(iid);
-    const row = { ...extra(i, ['id', 'c', 'd', 'v', 'ok', 'okd', 'p', 'cx', 'rid', 'dia', 'pago']), id: iid, c: i.c, d: str(i.d).trim().slice(0, 60), v: num(i.v) };
+    const row = { ...extra(i, ['id', 'c', 'd', 'v', 'ok', 'okd', 'p', 'cx', 'rid', 'dia', 'pago', 'gdia']), id: iid, c: i.c, d: str(i.d).trim().slice(0, 60), v: num(i.v) };
     if (i.c === 'res' && i.ok === true) { row.ok = true; row.okd = str(i.okd).slice(0, 10); }
     if ('p' in i && ID.test(str(i.p))) row.p = str(i.p);
     if (ID.test(str(i.cx))) row.cx = str(i.cx); // caixa escolhida para este movimento
     if (ID.test(str(i.rid))) row.rid = str(i.rid); // veio de uma conta recorrente
     const dia = day(i.dia);
     if (dia && (i.c === 'fix' || i.c === 'var')) row.dia = dia;
+    const gdia = day(i.gdia);
+    if (gdia && (i.c === 'fix' || i.c === 'var')) row.gdia = gdia; // dia em que gastou
     if (i.pago === true) row.pago = true;
     out.push(row);
   }
@@ -200,6 +202,7 @@ export function cleanConfig(c) {
   return { ...extra(c, ['cores', 'padrao', 'regras', 'recorrentes', 'atrasadas', 'salario', 'decimo', 'ferias', 'invest', 'investimentos', 'tema']), cores: outCores, padrao, regras, recorrentes: cleanRecorrentes(c.recorrentes), atrasadas: cleanAtrasadas(c.atrasadas), ...(/^[a-z0-9-]{1,30}$/.test(str(c.tema)) ? { tema: str(c.tema) } : {}), ...cleanRenda(c) };
 }
 
+const SNAP_KEYS = ['liq', 'fv', 'terco', 'abono', 'inss', 'ir', 'salMenor', 'salMenor2'];
 const intOr = (v, d) => { const n = int(v); return Number.isFinite(n) ? n : d; };
 
 /** Salário (bruto ou líquido), 13º e férias, usados para calcular e lançar esses valores. */
@@ -223,12 +226,18 @@ export function cleanRenda(c) {
     let fid = str(f.id);
     if (!ID.test(fid) || seen.has(fid)) fid = newId('f');
     seen.add(fid);
-    const row = { id: fid, ini: f.ini, dias: Math.max(5, Math.min(30, intOr(f.dias || 30, 30))), vender: f.vender === true, d1: day(f.d1) || 1, modo: f.modo === 'liquido' ? 'liquido' : 'calc' };
+    const row = { ...extra(f, ['id', 'ini', 'dias', 'vender', 'd1', 'modo', 'liquido', 'snap']), id: fid, ini: f.ini, dias: Math.max(5, Math.min(30, intOr(f.dias || 30, 30))), vender: f.vender === true, d1: day(f.d1) || 1, modo: f.modo === 'liquido' ? 'liquido' : 'calc' };
     const liq = Math.max(0, num(f.liquido));
     if (liq) row.liquido = liq;
+    if (isObj(f.snap)) {
+      // valores calculados na época (não mudam se o salário mudar)
+      const snap = { modo: f.snap.modo === 'liquido' ? 'liquido' : 'calc' };
+      for (const k of SNAP_KEYS) if (f.snap[k] !== null && f.snap[k] !== undefined) snap[k] = Math.max(0, num(f.snap[k]));
+      row.snap = snap;
+    }
     fer.push(row);
   }
-  if (fer.length) out.ferias = fer.slice(0, 12);
+  if (fer.length) out.ferias = fer.slice(0, 60);
   const invs = [], seenI = new Set();
   for (const v of Array.isArray(c.investimentos) ? c.investimentos : []) {
     if (!isObj(v) || !ym(v.de)) continue;

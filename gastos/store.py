@@ -56,6 +56,9 @@ def clean_items(items, cats: set) -> list:
         dia = _day(i.get("dia"))
         if dia and i["c"] in ("fix", "var"):
             row["dia"] = dia  # dia do vencimento
+        gdia = _day(i.get("gdia"))
+        if gdia and i["c"] in ("fix", "var"):
+            row["gdia"] = gdia  # dia em que gastou
         if i.get("pago") is True:
             row["pago"] = True
         out.append(row)
@@ -269,6 +272,9 @@ def clean_config(c: dict) -> dict:
             **clean_renda(c)}
 
 
+_SNAP_KEYS = ("liq", "fv", "terco", "abono", "inss", "ir", "salMenor", "salMenor2")
+
+
 def clean_renda(c: dict) -> dict:
     """Salário (bruto ou líquido), 13º e férias, usados para calcular e lançar esses valores."""
     out = {}
@@ -311,9 +317,17 @@ def clean_renda(c: dict) -> dict:
         liq = max(0.0, _num(f.get("liquido")))
         if liq:
             row["liquido"] = liq
+        sn = f.get("snap")
+        if isinstance(sn, dict):
+            # valores calculados na época (não mudam se o salário mudar)
+            snap = {"modo": "liquido" if sn.get("modo") == "liquido" else "calc"}
+            for k in _SNAP_KEYS:
+                if sn.get(k) is not None:
+                    snap[k] = max(0.0, _num(sn.get(k)))
+            row["snap"] = snap
         fer.append(row)
     if fer:
-        out["ferias"] = fer[:12]
+        out["ferias"] = fer[:60]
     invs, seen = [], set()
     for v in c.get("investimentos") if isinstance(c.get("investimentos"), list) else []:
         if not isinstance(v, dict) or not _ym(v.get("de")):
