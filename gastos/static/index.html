@@ -1551,7 +1551,7 @@ function salRec(ym,anyMonth){
  const s=sal();if(!s||(!anyMonth&&ym<s.de))return null;
  let v=salLiq(),d='Salário líquido';
  for(const f of config.ferias||[]){
-  const F=calcFer(f),why=`Salário líquido (menor: férias ${F.de} a ${F.ate})`;
+  const F=calcFer(f),why="Salário líquido";
   if(F.pay===ym&&F.salMenor!=null){v=F.salMenor;d=why}
   if(F.pay2===ym&&F.salMenor2!=null){v=F.salMenor2;d=why}
  }
