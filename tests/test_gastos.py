@@ -469,3 +469,19 @@ def test_salary_13th_vacation(tmp_path):
     assert "tema" not in Store(tmp_path).snapshot()["config"]
     s.put_config({})
     assert "salario" not in Store(tmp_path).snapshot()["config"]
+
+
+def test_export_then_import(tmp_path, monkeypatch):
+    from gastos import web
+
+    (tmp_path / "Downloads").mkdir()
+    monkeypatch.setattr(web.Path, "home", classmethod(lambda cls: tmp_path))
+    c = TestClient(web.app)
+    c.put("/api/periodos/p-exp", json={"name": "Exportada", "year": 2027, "items": [{"id": "e1", "c": "fix", "d": "Luz", "v": 90}]})
+    caminho = Path(c.post("/api/exportar").json()["caminho"])
+    assert caminho.parent == tmp_path / "Downloads" and caminho.name.startswith("ControleGastos-dados-")
+    exported = json.loads(caminho.read_text(encoding="utf-8"))
+    assert "_sync" not in exported and exported["periodos"]["p-exp"]["items"][0]["v"] == 90
+    c.delete("/api/periodos/p-exp")
+    assert c.post("/api/importar", files={"arquivo": (caminho.name, caminho.read_bytes())}).json() == {"backup": True}
+    assert c.get("/api/dados").json()["periodos"]["p-exp"]["items"][0]["d"] == "Luz"

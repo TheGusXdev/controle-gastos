@@ -511,7 +511,7 @@ tr.det summary{cursor:pointer;color:var(--ok);font-weight:600;font-size:14px}
   </div>
  </form>
 </dialog>
-<input type="file" id="file" accept=".xlsx,.xlsm,.json" hidden>
+<input type="file" id="file" accept=".json,application/json" hidden>
 <div class="overlay" id="over" hidden><div><h2 id="ovt">Atualizando…</h2><p id="ovp">A versão nova foi baixada. O app vai fechar e abrir de novo sozinho em alguns segundos. Seus dados continuam salvos.</p></div></div>
 <div class="toast" id="toast" hidden><span id="tmsg"></span><button id="tundo" type="button">Desfazer</button></div>
 
@@ -543,7 +543,7 @@ const mid=(y,m)=>`m-${y}-${pad2(m)}`;
 const ymLabel=ym=>ym?`${ym.slice(5)}/${ym.slice(0,4)}`:'';
 const wide=()=>matchMedia('(min-width:900px)').matches;
 const isHex=c=>/^#[0-9a-f]{6}$/i.test(c||'');
-const PLAT=window.GASTOS_PLATFORM||'pc',DEVICE=PLAT==='android'?'celular':'computador',OTHER=PLAT==='android'?'PC':'celular';
+const SYNC_UI=false,PLAT=window.GASTOS_PLATFORM||'pc',DEVICE=PLAT==='android'?'celular':'computador',OTHER=PLAT==='android'?'PC':'celular';
 const fgFor=hex=>{const n=parseInt(hex.slice(1),16),c=[n>>16,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4}),L=.2126*c[0]+.7152*c[1]+.0722*c[2];return (1.05)/(L+.05)>=(L+.05)/.05?'#ffffff':'#141414'};
 
 let periods={},cx={items:[],meta:0,caixas:[]},anos=[],cats={},config={cores:{},padrao:{fix:50,var:30,res:20},regras:[]},loaded=false;
@@ -886,9 +886,13 @@ function renderCfg(){
  const p=get(cur)||get(mid(TY,TM)),P=rulePct(p);
  const extras=Object.values(periods).filter(x=>!x.month).sort((a,b)=>a.year-b.year||a.ord-b.ord);
  $('hd').innerHTML=`<div class="hero" style="grid-template-columns:minmax(0,1fr)"><div><div class="lbl">Configurações</div><div class="big" style="font-size:clamp(34px,5vw,48px)">Cores, porcentagens e atualizações</div></div></div>`;
+ // A sincronização pela nuvem está pronta, mas desligada por enquanto (SYNC_UI); os dados passam do PC para o celular por arquivo
  const sySec={k:'sync',t:'Sincronizar com o '+OTHER,ic:'sync',html:()=>`<div id="sycard">${syncCard()}</div>`};
+ const dados={k:'dados',t:'Importar e exportar',ic:'imp',html:()=>`<p class="meta"><b>Exportar dados</b> gera um arquivo com todas as suas contas, para guardar como cópia de segurança ou levar para o ${OTHER}.${PLAT==='android'?' Depois escolha onde salvar ou para quem mandar (Drive, WhatsApp, e-mail…).':' Ele fica na pasta Downloads.'}</p>
+  <p class="meta"><b>Importar dados</b> lê um arquivo exportado (aqui ou no ${OTHER}) e substitui todos os dados deste ${DEVICE} pelos do arquivo.</p>
+  <div class="acts"><button class="btn ghost" type="button" id="t-imp">Importar dados</button><button class="btn" type="button" id="t-exp">Exportar dados</button></div><p class="meta" id="expmsg"></p>`};
  $('body').innerHTML=sideLayout('cfg',[
-  ...(PLAT==='android'?[{g:'Sincronização'},sySec]:[]),
+  ...(PLAT==='android'?[{g:'Dados'},dados,...(SYNC_UI?[sySec]:[])]:[]),
   {g:'Aparência'},
  {k:'tema',t:'Tema',ic:'tema',html:()=>`<p class="meta">Muda as cores do app inteiro. As cores dos cards e das categorias continuam as suas.</p>
   <div class="themes">${Object.entries(TEMAS).map(([id,[n,c]])=>`<button type="button" class="theme" data-tema="${id}" aria-pressed="${(config.tema||'original')===id}"><span class="sw5">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span><span>${n}</span></button>`).join('')}</div>`},
@@ -915,8 +919,7 @@ function renderCfg(){
    <p class="formmsg" id="rf-msg"></p>
   </form>`},
   {g:'App'},
- ...(PLAT==='android'?[]:[sySec,{k:'imp',t:'Importar planilha ou backup',ic:'imp',html:()=>`<p class="meta">Traz os meses e a caixa de uma planilha de gastos (.xlsx) no formato da sua planilha. Um mês que já existe é substituído. Também aceita um backup (data.json da pasta backups), que substitui todos os dados.</p>
-  <button class="btn" type="button" id="t-imp">Escolher arquivo</button>`}]),
+ ...(PLAT==='android'?[]:[...(SYNC_UI?[sySec]:[]),dados]),
  {k:'ver',t:'Versão e atualizações',ic:'ver',html:()=>`<p>Versão <b id="ver">${esc(vinfo?.versao||'…')}</b></p><p class="meta" id="vermsg">Seus dados ficam neste ${DEVICE}${syst?.conectado?' e no seu repositório privado de sincronização':''}.</p>
   <div class="acts" id="ab-acts"><button type="button" class="btn ghost" id="ab-check">Procurar atualização</button></div>
   <div id="ab-new" hidden><div class="newv"><b id="ab-newt"></b><p id="ab-notes" class="mute"></p></div>
@@ -1024,6 +1027,7 @@ document.addEventListener('click',e=>{
  if(b.id==='al-go')return setView('plan');
  if(b.id==='sm-clear'){simState=null;render();return}
  if(b.id==='t-imp')return $('file').click();
+ if(b.id==='t-exp')return exportar(b);
  if(b.dataset.tema)return setTheme(b.dataset.tema);
  if(b.id==='col-reset'){config.cores={};applyColors();saveCfg();render();return}
  if(b.dataset.delrule){const ix=config.regras.findIndex(r=>r.id===b.dataset.delrule);if(ix<0)return;const [r]=config.regras.splice(ix,1);saveCfg();render();showUndo('Regra excluída',()=>{config.regras.splice(ix,0,r);saveCfg();render()});return}
@@ -1966,21 +1970,29 @@ async function boot(){
  if((config.ferias||[]).map(f=>ferPast(f)&&f.snap?false:ferSnap(f)).some(Boolean))saveCfg(); // guarda os valores de cada férias
  for(const b of document.querySelectorAll('nav button[data-v]'))b.setAttribute('aria-current',b.dataset.v===view);
  loaded=true;render();
- if(!Object.keys(periods).length&&!cx.items.length)status(PLAT==='android'?'Dica: em Configurações › Sincronizar com o PC você traz os dados que já estão no computador.':'Dica: em Configurações › Importar planilha você traz os dados da sua planilha de gastos.');
+ if(!Object.keys(periods).length&&!cx.items.length)status('Dica: em Configurações › Importar e exportar você traz os dados exportados no '+OTHER+'.');
  versao();
  showSync();
 }
 let wasWide=wide();addEventListener('resize',()=>{if(wide()!==wasWide){wasWide=wide();render()}});
 
 /* ---------- import ---------- */
+if(PLAT==='android')$('file').removeAttribute('accept'); // no celular o arquivo pode vir sem o tipo certo (WhatsApp, Drive)
+async function exportar(b){
+ b.disabled=true;
+ try{const j=await api('POST','/api/exportar');$('expmsg').textContent=j.msg||('Arquivo salvo em '+j.caminho+'.');status('Dados exportados.')}
+ catch(e){$('expmsg').textContent='Não consegui exportar: '+e.message}
+ b.disabled=false;
+}
 $('file').onchange=async()=>{
  const f=$('file').files[0];if(!f)return;$('file').value='';
+ if(!confirm('Importar "'+f.name+'"? Todos os dados deste '+DEVICE+' serão substituídos pelos do arquivo.'))return;
  const fd=new FormData();fd.append('arquivo',f);status('Importando '+f.name+'…');
  try{
   const r=await fetch('/api/importar',{method:'POST',body:fd});const j=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(j.detail||'erro '+r.status);
   fromServer(await api('GET','/api/dados'));if(!get(cur))cur=mid(TY,TM);render();syncSoon();
-  if(j.backup)return status('Backup restaurado.');
+  if(j.backup)return status('Dados importados de '+f.name+'.');
   const parts=[];if(j.adicionados)parts.push(j.adicionados+(j.adicionados>1?' abas novas':' aba nova'));if(j.substituidos)parts.push(j.substituidos+(j.substituidos>1?' abas atualizadas':' aba atualizada'));if(j.caixinha)parts.push('caixinha importada');
   status('Planilha importada: '+(parts.join(', ')||'nada novo')+'.');
  }catch(e){status('Não consegui importar: '+e.message)}

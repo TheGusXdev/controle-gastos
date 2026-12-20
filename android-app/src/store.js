@@ -442,6 +442,23 @@ export class Store {
   }
 
   /** Sincroniza com a nuvem; devolve true se os dados deste aparelho mudaram. */
+  /** Troca tudo pelo conteúdo de um arquivo exportado pelo PC (ou um backup). */
+  replaceAll(raw) {
+    return this.run(async () => {
+      const data = normalize(raw);
+      const stamp = nowMs();
+      const meta = { t: {}, del: {} };
+      for (const [coll, prefix] of COLLECTIONS) {
+        for (const k of Object.keys(data[coll])) meta.t[prefix + k] = stamp;
+        for (const k of Object.keys(this.data[coll])) if (!(k in data[coll])) meta.del[prefix + k] = stamp;
+      }
+      for (const key of SINGLES) meta.t[key] = stamp;
+      data._sync = meta;
+      this.data = data;
+      await this.write();
+    });
+  }
+
   /** joining: aparelho entrando agora na sincronização; o que já está na nuvem ganha. */
   syncWith(remoteFile, joining = false) {
     return this.run(async () => {

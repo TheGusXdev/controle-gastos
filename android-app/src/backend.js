@@ -2,6 +2,7 @@
 // que a tela (gastos/static/index.html) usa, guardando os dados no próprio celular.
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { App } from '@capacitor/app';
+import { Share } from '@capacitor/share';
 import { Store } from './store.js';
 import { GitHubFile, SyncError } from './sync.js';
 import { checkUpdate, VERSION, UPDATE_REPO } from './updater.js';
@@ -71,6 +72,29 @@ async function route(method, path, init) {
   if (method === 'PUT' && path === '/api/anos') return { anos: await store.putYears((await body(init)).anos) };
   if (method === 'PUT' && path === '/api/caixinha') return store.putCaixinha(await body(init));
 
+  if (method === 'POST' && path === '/api/exportar') {
+    const d = new Date(), p2 = n => String(n).padStart(2, '0');
+    const name = `ControleGastos-dados-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.json`;
+    const data = store.snapshot();
+    delete data._sync;
+    const { uri } = await Filesystem.writeFile({ path: 'export/' + name, data: JSON.stringify(data, null, 1), directory: Directory.Cache, encoding: Encoding.UTF8, recursive: true });
+    try {
+      await Share.share({ title: 'Dados do Controle de gastos', text: name, files: [uri], dialogTitle: 'Salvar ou mandar o arquivo' });
+    } catch { /* a pessoa fechou a janela de compartilhar */ }
+    return { caminho: name, msg: `Arquivo ${name} gerado. Se não salvou, toque em Exportar dados de novo e escolha Drive, Arquivos, WhatsApp ou e-mail.` };
+  }
+  if (method === 'POST' && path === '/api/importar') {
+    const f = init?.body instanceof FormData ? init.body.get('arquivo') : null;
+    if (!f || typeof f.text !== 'function') throw new HttpError(400, 'nenhum arquivo escolhido');
+    if (f.size > 15 * 1024 * 1024) throw new HttpError(400, 'arquivo grande demais');
+    const text = await f.text();
+    if (!text.trimStart().startsWith('{')) throw new HttpError(400, 'no celular, escolha o arquivo .json gerado em Exportar dados no app do PC');
+    let raw;
+    try { raw = JSON.parse(text); } catch { throw new HttpError(400, 'esse arquivo está corrompido'); }
+    if (!raw || typeof raw !== 'object' || !('periodos' in raw)) throw new HttpError(400, 'esse arquivo não é um arquivo de dados do Controle de gastos');
+    await store.replaceAll(raw);
+    return { backup: true };
+  }
   if (method === 'GET' && path === '/api/sync') return syncInfo();
   if (method === 'PUT' && path === '/api/sync') {
     const b = await body(init);

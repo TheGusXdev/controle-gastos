@@ -150,3 +150,15 @@ test('aparelho novo não apaga o que já está na nuvem', async () => {
   assert.equal(snap.caixinha.items[0].v, 500);
   assert.ok('p-cel' in snap.periodos && 'p-cel' in cloud.data.periodos);
 });
+
+test('importa o arquivo exportado pelo PC', async () => {
+  const s = new Store(memFiles()); await s.load();
+  await s.putPeriod('p-velha', { name: 'Velha', year: 2027, items: [] });
+  const exported = JSON.parse(readFileSync(new URL('../../tests/normalize_in.json', import.meta.url), 'utf8'));
+  await s.replaceAll(exported);
+  const d = s.snapshot();
+  assert.ok(!('p-velha' in d.periodos) && 'm-2027-01' in d.periodos);
+  assert.ok('p:p-velha' in d._sync.del && d._sync.t['p:m-2027-01'] > 0);
+  assert.ok(same({ ...d, _sync: undefined }, { ...read('normalize_out.json'), _sync: undefined }));
+});
+function read(n) { return JSON.parse(readFileSync(new URL('../../tests/' + n, import.meta.url), 'utf8')); }

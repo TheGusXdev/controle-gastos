@@ -97,6 +97,21 @@ def salvar_caixinha(body: dict):
     return store.put_caixinha(body)
 
 
+@app.post("/api/exportar")
+def exportar():
+    """Grava todos os dados num .json na pasta Downloads (para levar ao celular ou guardar)."""
+    from datetime import datetime
+
+    pasta = Path.home() / "Downloads"
+    if not pasta.is_dir():
+        pasta = config.data_dir()
+    destino = pasta / f"ControleGastos-dados-{datetime.now():%Y-%m-%d-%H%M}.json"
+    data = store.snapshot()
+    data.pop("_sync", None)
+    destino.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    return {"caminho": str(destino), "msg": f"Arquivo salvo em {destino}."}
+
+
 @app.post("/api/importar")
 async def importar(arquivo: UploadFile = File(...)):
     data = await arquivo.read(MAX_UPLOAD + 1)
