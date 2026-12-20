@@ -316,5 +316,9 @@ def test_salary_13th_vacation(tmp_path):
     assert inv[0] == {"id": "i1", "name": "Reserva", "modo": "valor", "v": 400, "de": "2027-01", "meses": 120, "cx": "xemerg"}
     assert inv[1]["name"] == "Investimento" and inv[1]["v"] == 100 and inv[1]["meses"] == 12 and len(inv) == 2
     assert cfg["ferias"][0]["d1"] == 28
+    s.put_config({"tema": "azul-marinho"})
+    assert Store(tmp_path).snapshot()["config"]["tema"] == "azul-marinho"
+    s.put_config({"tema": "<script>"})
+    assert "tema" not in Store(tmp_path).snapshot()["config"]
     s.put_config({})
     assert "salario" not in Store(tmp_path).snapshot()["config"]
