@@ -6,3 +6,4 @@ dist/
 *.spec
 data.json
 *.xlsx
+tools/obfuscate/node_modules/

@@ -31,10 +31,46 @@ jobs:
         shell: bash
         run: echo 'VERSION = "v1.0.${{ github.run_number }}"' > gastos/_version.py
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: tools/obfuscate/package-lock.json
+
+      - name: Embaralhar o código que vai dentro do app
+        shell: bash
+        run: |
+          (cd tools/obfuscate && npm ci)
+          node tools/obfuscate/obfuscate.mjs gastos/static/index.html
+
+      - name: Preparar os dados do executável
+        shell: bash
+        run: |
+          N=${{ github.run_number }}
+          cat > version_info.txt <<EOF
+          VSVersionInfo(
+            ffi=FixedFileInfo(filevers=(1, 0, $N, 0), prodvers=(1, 0, $N, 0), mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),
+            kids=[
+              StringFileInfo([StringTable('040904B0', [
+                StringStruct('CompanyName', 'TheGusXdev'),
+                StringStruct('FileDescription', 'Controle de gastos'),
+                StringStruct('FileVersion', '1.0.$N.0'),
+                StringStruct('InternalName', 'ControleGastos'),
+                StringStruct('LegalCopyright', 'Desenvolvido por TheGusXdev'),
+                StringStruct('OriginalFilename', 'ControleGastos.exe'),
+                StringStruct('ProductName', 'Controle de gastos'),
+                StringStruct('ProductVersion', '1.0.$N.0')])]),
+              VarFileInfo([VarStruct('Translation', [1033, 1200])])
+            ]
+          )
+          EOF
+
       - name: Gerar ControleGastos.exe
         run: >
           pyinstaller ControleGastos.py --name ControleGastos --onefile --windowed --noconfirm
           --icon assets/icon.ico
+          --version-file version_info.txt
+          --optimize 2
           --add-data "gastos/static;gastos/static"
           --collect-submodules uvicorn
 

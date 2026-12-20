@@ -82,6 +82,8 @@ form.add button,.btn{min-height:44px;border:0;border-radius:8px;background:var(-
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .btn.danger{background:transparent;color:var(--coral);border:1px solid var(--coral)}
 .foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-top:24px;font-size:14px;color:var(--mute)}
+.foot .credit{opacity:.75}
+.foot .credit{opacity:.75}
 #status{font-size:14px}
 .goal{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;color:#cfe3d9;font-size:15px}
 .goal input{font:600 16px Inter,sans-serif;width:8em;min-height:44px;border-radius:8px;border:1px solid rgba(230,245,200,.4);background:rgba(255,255,255,.08);color:#fff;padding:0 10px;text-align:right}
@@ -371,7 +373,7 @@ tr.det summary{cursor:pointer;color:var(--ok);font-weight:600;font-size:14px}
  </div>
 </header>
 <main class="band"><div class="wrap" id="body"><p class="empty">Carregando seus dados…</p></div>
- <div class="wrap foot"><span id="status"></span><span>As porcentagens de cada mês podem ser mudadas em Configurações. A reserva é um mínimo: guardar mais é melhor.</span></div>
+ <div class="wrap foot"><span id="status"></span><span>As porcentagens de cada mês podem ser mudadas em Configurações. A reserva é um mínimo: guardar mais é melhor.</span><span class="credit">Desenvolvido por TheGusXdev</span></div>
 </main>
 
 <dialog id="tdlg">
@@ -920,7 +922,7 @@ function renderCfg(){
   </form>`},
   {g:'App'},
  ...(PLAT==='android'?[]:[...(SYNC_UI?[sySec]:[]),dados]),
- {k:'ver',t:'Versão e atualizações',ic:'ver',html:()=>`<p>Versão <b id="ver">${esc(vinfo?.versao||'…')}</b></p><p class="meta" id="vermsg">Seus dados ficam neste ${DEVICE}${syst?.conectado?' e no seu repositório privado de sincronização':''}.</p>
+ {k:'ver',t:'Versão e atualizações',ic:'ver',html:()=>`<p>Versão <b id="ver">${esc(vinfo?.versao||'…')}</b></p><p class="meta" id="vermsg">Seus dados ficam neste ${DEVICE}${syst?.conectado?' e no seu repositório privado de sincronização':''}.</p><p class="meta">Desenvolvido por <b>TheGusXdev</b>.</p>
   <div class="acts" id="ab-acts"><button type="button" class="btn ghost" id="ab-check">Procurar atualização</button></div>
   <div id="ab-new" hidden><div class="newv"><b id="ab-newt"></b><p id="ab-notes" class="mute"></p></div>
    <div class="acts"><button type="button" class="btn ghost" id="ab-cancel">Cancelar</button><button type="button" class="btn" id="ab-dl">Baixar e atualizar</button></div></div>`}
