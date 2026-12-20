@@ -20,7 +20,7 @@ export async function checkUpdate(fetchFn = globalThis.fetch.bind(globalThis)) {
   } catch {
     throw new Error('sem conexão com o GitHub');
   }
-  if (r.status === 404) throw new Error('não encontrei os downloads (o repositório precisa ser público)');
+  if (r.status === 404) throw new Error('As novas versões são enviadas direto pelo desenvolvedor.');
   if (!r.ok) throw new Error(`o GitHub respondeu ${r.status}`);
   const j = await r.json();
   const asset = (j.assets || []).find(a => a.name === ASSET);
