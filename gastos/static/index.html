@@ -287,6 +287,7 @@ dialog.wide{max-width:min(94vw,640px);width:100%}
 .reccard .it{grid-template-columns:minmax(0,1fr) 7.2em 8px}
 .rgrid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));margin-top:12px}
 .rcol{background:var(--bg);border-radius:12px;padding:14px 16px}
+.rcol.solo{background:none;padding:0;margin-top:4px}
 .rcol h3{font-size:18px;margin-bottom:6px}
 .rcol label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
 .rcol input,.rcol select{font:inherit;font-size:16px;width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink)}
@@ -937,7 +938,7 @@ document.addEventListener('click',e=>{
  if(b.dataset.opencat)return setView('cat');
  if(b.dataset.editcat)return openCat(cats[b.dataset.editcat]);
  if(b.dataset.fold){const id=b.dataset.fold;folded.has(id)?folded.delete(id):folded.add(id);localStorage.setItem('gastos-fold',JSON.stringify([...folded]));render();document.querySelector(`[data-fold="${CSS.escape(id)}"]`)?.focus();return}
- if(b.id==='pl-all'){const ks=['venc','diag','renda','prev','atr'].map(k=>'pl-'+k),all=ks.every(k=>folded.has(k));ks.forEach(k=>all?folded.delete(k):folded.add(k));localStorage.setItem('gastos-fold',JSON.stringify([...folded]));render();return}
+ if(b.id==='pl-all'){const ks=['venc','diag','sal','inv','d13','fer','prev','atr'].map(k=>'pl-'+k),all=ks.every(k=>folded.has(k));ks.forEach(k=>all?folded.delete(k):folded.add(k));localStorage.setItem('gastos-fold',JSON.stringify([...folded]));render();return}
  if(b.id==='foldall'){const ids=sortedCats().map(c=>c.id),all=ids.every(i=>folded.has(i));ids.forEach(i=>all?folded.delete(i):folded.add(i));localStorage.setItem('gastos-fold',JSON.stringify([...folded]));render();return}
  if(b.dataset.newdebt!==undefined)return openDebt(b.dataset.newdebt||sortedCats()[0]?.id,null);
  if(b.dataset.editdebt){const c=cats[b.dataset.cid];return openDebt(c?.id,c?.compras.find(x=>x.id===b.dataset.editdebt))}
@@ -1671,8 +1672,7 @@ function rendaHTML(){
  const d=config.decimo||{modo:'calc',meses:12,l1:0,l2:0},D=calc13(),y13=TM===12?TY+1:TY;
  const segR=(name,val,opts)=>`<div class="seg sm" role="radiogroup">${opts.map(([v,t])=>`<label><input type="radio" name="${name}" value="${v}"${v===val?' checked':''}><span>${t}</span></label>`).join('')}</div>`;
  const fer=(config.ferias||[]).slice().sort((a,b)=>a.ini<b.ini?-1:1);
- return `<div class="rgrid">
- <form id="salf" class="rcol"><h3>Salário</h3>
+ const R={};R.sal=`<form id="salf" class="rcol solo">
   ${segR('sl-m',s.modo,[['bruto','Informo o bruto'],['liquido','Informo o líquido']])}
   <div class="two"><div data-sl="bruto"${s.modo==='bruto'?'':' hidden'}><label for="sl-b">Salário bruto</label><input id="sl-b" inputmode="decimal" value="${s.bruto?num.format(s.bruto):''}" placeholder="0,00"></div>
    <div data-sl="liquido"${s.modo==='liquido'?'':' hidden'}><label for="sl-l">Salário líquido</label><input id="sl-l" inputmode="decimal" value="${s.liquido?num.format(s.liquido):''}" placeholder="0,00"></div>
@@ -1684,15 +1684,15 @@ function rendaHTML(){
   <div class="acts"><button class="btn" type="submit">Salvar salário</button>${config.salario?'<button class="btn ghost" type="button" id="sl-del">Remover</button>':''}</div>
   ${config.salario?`<div class="repl"><b>Substituir os salários já lançados</b><p class="meta">Troca o salário de todos os meses do ano escolhido, a partir do mês escolhido, por ${brl.format(salLiq())}.</p>
    <div class="ympick"><select id="sl-rm" aria-label="A partir do mês">${MES.map((n,i)=>`<option value="${i+1}"${i+1===TM?' selected':''}>A partir de ${n}</option>`).join('')}</select><select id="sl-ry" aria-label="Ano">${years().map(yy=>`<option${yy===TY?' selected':''}>${yy}</option>`).join('')}</select></div>
-   <button class="btn ghost" type="button" id="sl-rep">Substituir salários</button></div>`:''}</form>
- <form id="d13f" class="rcol"><h3>13º salário</h3>
+   <button class="btn ghost" type="button" id="sl-rep">Substituir salários</button></div>`:''}</form>`;
+ R.d13=`<form id="d13f" class="rcol solo">
   ${segR('d13-m',d.modo,[['calc','Calcular pelo bruto'],['liquido','Informo o líquido']])}
   <div data-d13="calc"${d.modo==='calc'?'':' hidden'}><label for="d13-mes">Meses trabalhados no ano</label><input id="d13-mes" type="number" min="1" max="12" value="${d.meses||12}"></div>
   <div class="two" data-d13="liquido"${d.modo==='liquido'?'':' hidden'}><div><label for="d13-l1">1ª parcela líquida</label><input id="d13-l1" inputmode="decimal" value="${d.l1?num.format(d.l1):''}" placeholder="0,00"></div><div><label for="d13-l2">2ª parcela líquida</label><input id="d13-l2" inputmode="decimal" value="${d.l2?num.format(d.l2):''}" placeholder="0,00"></div></div>
   <label for="d13-y">Ano</label><select id="d13-y">${years().map(yy=>`<option${yy===y13?' selected':''}>${yy}</option>`).join('')}</select>
   ${D?`<p class="calcl">${D.modo==='calc'?`13º bruto ${brl.format(D.bruto)}${D.meses<12?' ('+D.meses+'/12)':''}<br>1ª parcela até 30/11: <b>${brl.format(D.p1)}</b>, sem descontos<br>2ª parcela até 20/12: <b>${brl.format(D.p2)}</b> (desconta INSS ${brl.format(D.inss)} e IR ${brl.format(D.ir)})`:`1ª parcela ${brl.format(D.p1)} · 2ª parcela ${brl.format(D.p2)}`}<br>Total líquido: <b>${brl.format(D.liq)}</b></p>`:d.modo==='calc'?'<p class="meta">Para calcular, salve o salário bruto ao lado, ou escolha “Informo o líquido”.</p>':''}
-  <div class="acts"><button class="btn" type="submit">Salvar e lançar na aba 13º</button></div></form>
- <div class="rcol"><h3>Investimentos padrão</h3>
+  <div class="acts"><button class="btn" type="submit">Salvar e lançar na aba 13º</button></div></form>`;
+ R.inv=`<div class="rcol solo">
   ${invs().length?`<ul class="rlist">${invs().map(v=>`<li><span>${esc(v.name)}<small>${invText(v)}</small></span><b><span></span><small><button class="linkb" type="button" data-invl="${esc(v.id)}">Lançar de novo</button> · <button class="linkb" type="button" data-invx="${esc(v.id)}">Excluir</button></small></b></li>`).join('')}</ul>${invs().length>1?'<button class="btn ghost" type="button" id="inv-all">Lançar todos de novo</button>':''}`:'<p class="meta">Ex.: 400 por mês para a Reserva de emergência e 200 para a caixa Viagem por 6 meses.</p>'}
   <form id="invf">
   <div class="two"><div><label for="inv-n">Nome</label><input id="inv-n" maxlength="40" placeholder="Ex.: Reserva, Viagem"></div>
@@ -1704,7 +1704,8 @@ function rendaHTML(){
   <p class="meta">Entra na reserva financeira de cada mês como planejado, já ligado à caixa. Quando guardar de verdade, aperte “Guardei”. Meses em que já foi guardado não mudam.</p>
   <p class="formmsg" id="inv-msg" role="alert"></p>
   <div class="acts"><button class="btn" type="submit">Adicionar e lançar</button></div></form></div>
- <div class="rcol full"><h3>Férias</h3>
+ `;
+ R.fer=`<div class="rcol solo">
   ${fer.map(f=>{const P=ferPlan(f),F=P.F,N=salLiq(),tab=P.tab,pm=MES[+F.payYm.slice(5)-1];return `<div class="ferbox">
    <div class="bh"><div><b>${F.de} a ${F.ate} · ${F.dg} dias${f.vender?' + 10 vendidos':''}</b><small>${F.modo==='calc'?fmtLine([`férias ${brl.format(F.fv)}`,`1/3 ${brl.format(F.terco)}`,F.abono?`abono ${brl.format(F.abono)} (sem desconto)`:'',`INSS ${brl.format(F.inss)}`,`IR ${brl.format(F.ir)}`]):'valor líquido informado'}</small></div>
     <small><button class="linkb" type="button" data-fere="${esc(f.id)}">Editar</button> · <button class="linkb" type="button" data-ferl="${esc(f.id)}">${tab?'Lançar de novo':'Lançar em '+pm}</button> · <button class="linkb" type="button" data-ferx="${esc(f.id)}">Excluir</button></small></div>
@@ -1726,9 +1727,9 @@ function rendaHTML(){
    ${segR('fe-m',hasBruto()?'calc':'liquido',[['calc','Calcular pelo bruto'],['liquido','Informo o líquido']])}
    <div data-fe="liquido"${hasBruto()?' hidden':''}><label for="fe-l">Valor líquido das férias</label><input id="fe-l" inputmode="decimal" placeholder="0,00"></div>
    <p class="formmsg" id="fe-msg" role="alert"></p>
-   <div class="acts"><button class="btn" type="submit" id="fe-ok">Adicionar férias</button><button class="btn ghost" type="button" id="fe-cancel" hidden>Cancelar edição</button></div></form></div>
- </div>
- <p class="meta">Cálculo estimado com as tabelas de INSS e IR de 2026, com a isenção de IR até R$ 5.000. Horas extras, adicionais e outros descontos mudam o valor. Depois de lançar, a aba do 13º ou das férias mostra o valor recebido, e você distribui entre caixas, dívidas e gastos.</p>`;
+   <div class="acts"><button class="btn" type="submit" id="fe-ok">Adicionar férias</button><button class="btn ghost" type="button" id="fe-cancel" hidden>Cancelar edição</button></div></form></div>`;
+ R.nota=`<p class="meta">Cálculo estimado com as tabelas de INSS e IR de 2026, com a isenção de IR até R$ 5.000. Horas extras, adicionais e outros descontos mudam o valor. </p>`;
+ return R;
 }
 function rendaToggle(){
  const m=document.querySelector('input[name=sl-m]:checked')?.value;document.querySelectorAll('[data-sl]').forEach(e=>e.hidden=e.dataset.sl!==m);
@@ -1814,16 +1815,20 @@ document.addEventListener('submit',e=>{
 function renderPlan(){
  applyRec(pOf(realYm));
  const A=alertsNow(),p0=get(cur),dp=p0&&p0.month?p0:pOf(realYm),D=diagnose(dp),F=forecast(6);
+ const R=rendaHTML();
  const minFree=Math.min(...F.map(r=>r.livre));
  $('hd').innerHTML=`<div class="hero"><div><div class="lbl">Planejamento</div><div class="big" style="font-size:clamp(34px,5vw,48px)">${A.late.length?A.late.length+(A.late.length>1?' contas atrasadas':' conta atrasada'):A.soon.length?A.soon.length+(A.soon.length>1?' contas na semana':' conta na semana'):'Tudo em dia'}</div>
   <span class="tag${A.late.length?' bad':''}">${A.late.length?'Pague para evitar juros e multa':A.soon.length?'Vencem nos próximos 7 dias: '+brl.format(sum(A.soon)):'Nenhuma conta vencendo nos próximos 7 dias'}</span>
   <div class="sub">Pior sobra prevista nos próximos 6 meses: ${brl.format(minFree)}.</div></div>
   <div class="eq"><div><span>Atrasadas</span><b>${brl.format(sum(A.late))}</b></div><div><span>Vencem em 7 dias</span><b>${brl.format(sum(A.soon))}</b></div><div><span>Custo fixo médio</span><b>${brl.format(fixCost())}</b></div></div></div>`;
  const sec=(k,title,body,meta='')=>{const shut=folded.has('pl-'+k);return `<section class="card wide2 pcard${shut?' shut':''}"><button class="phead" type="button" data-fold="pl-${k}" aria-expanded="${!shut}"><span class="chev" aria-hidden="true">▾</span><h2>${title}</h2></button><div class="pbody">${meta?`<p class="meta">${meta}</p>`:''}${body}</div></section>`};
- $('body').innerHTML=`<div class="tools" style="margin-bottom:14px"><button class="chip lt" type="button" id="pl-all">${['venc','diag','renda','prev','atr'].every(k=>folded.has('pl-'+k))?'Abrir todos':'Minimizar todos'}</button></div><div class="plangrid">
+ $('body').innerHTML=`<div class="tools" style="margin-bottom:14px"><button class="chip lt" type="button" id="pl-all">${['venc','diag','sal','inv','d13','fer','prev','atr'].every(k=>folded.has('pl-'+k))?'Abrir todos':'Minimizar todos'}</button></div><div class="plangrid">
   ${sec('venc','Vencimentos',`<div class="duegrid">${duesHTML(realYm,'Este mês')}${duesHTML(addYm(realYm,1),'Próximo mês')}</div>`)}
   ${sec('diag','Diagnóstico de '+esc(label(dp)),`<ul class="diag">${D.map(x=>`<li class="${x.cls}">${x.txt}</li>`).join('')}</ul>`,'Escolha outro mês na aba Meses para ver o diagnóstico dele.')}
-  ${sec('renda','Salário, investimentos, 13º e férias',rendaHTML(),'Cadastre o salário e os investimentos uma vez e lance nos meses. O app calcula o 13º e as férias e ajuda a distribuir o dinheiro.')}
+  ${sec('sal','Salário',R.sal+R.nota,'Cadastre o salário uma vez: ele entra sozinho todo mês.')}
+  ${sec('inv','Investimentos padrão',R.inv,'Quanto vai para cada caixa todo mês.')}
+  ${sec('d13','13º salário',R.d13+R.nota,'O app calcula as duas parcelas e lança numa aba própria, onde você distribui o valor.')}
+  ${sec('fer','Férias',R.fer+R.nota,'O dinheiro entra no mês em que cai na conta. O app mostra quanto falta nos meses seguintes e ajuda a distribuir a sobra.')}
   ${sec('prev','Previsão dos próximos meses',forecastHTML(),'Quanto sobra em cada mês depois do que já está comprometido e da reserva mínima. Use para decidir se cabe uma compra parcelada nova.')}
   ${sec('atr','Dívidas atrasadas',atrHTML(),'Cadastre as dívidas em atraso, como as que aparecem no Serasa, com as propostas de pagamento que o credor oferece. O app monta um plano que cabe no que sobra do seu mês, sem atrapalhar as contas em dia.')}
  </div>`;
